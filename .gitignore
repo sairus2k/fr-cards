@@ -1,0 +1,14 @@
+node_modules/
+dist/
+data/
+scans/
+.env
+.env.local
+*.log
+
+# OS
+.DS_Store
+
+# Editor
+.vscode/
+.idea/

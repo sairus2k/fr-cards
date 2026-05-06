@@ -1,0 +1,42 @@
+import { cachePath, writeCache } from '../../lib/cache.js';
+import { config } from '../../lib/config.js';
+import { sha1 } from '../../lib/hash.js';
+import type { AudioResult, WordAudioProvider } from './types.js';
+
+interface ForvoItem {
+  id: number;
+  pathmp3: string;
+  num_positive_votes: number;
+  num_votes: number;
+}
+
+interface ForvoResponse {
+  items?: ForvoItem[];
+}
+
+export const forvoWordAudio: WordAudioProvider = {
+  id: 'forvo',
+  async fetch(lemma: string): Promise<AudioResult | null> {
+    if (!config.forvoApiKey) return null;
+    const cacheKey = `forvo:fr:${lemma}`;
+    const cf = cachePath('audio/words', cacheKey);
+    if (cf.hit) return { path: cf.path, hash: cf.hash, provider: 'forvo' };
+
+    const url =
+      `https://apifree.forvo.com/key/${encodeURIComponent(config.forvoApiKey)}/format/json/` +
+      `action/word-pronunciations/word/${encodeURIComponent(lemma)}/language/fr/order/rate-desc`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      // Forvo returns 400 for "not found" sometimes; treat any failure as miss.
+      return null;
+    }
+    const body = (await res.json()) as ForvoResponse;
+    const item = body.items?.[0];
+    if (!item) return null;
+
+    const audio = await fetch(item.pathmp3);
+    if (!audio.ok) return null;
+    writeCache(cf.path, Buffer.from(await audio.arrayBuffer()));
+    return { path: cf.path, hash: sha1(cacheKey), provider: 'forvo' };
+  },
+};

@@ -1,0 +1,49 @@
+{
+  "name": "fr-cards",
+  "version": "0.1.0",
+  "description": "Semi-automatic Anki card builder for French (A1+) from book scans",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "fr-cards": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/cli/index.ts",
+    "start": "node dist/cli/index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "biome check src",
+    "format": "biome format --write src",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "^7.2.1",
+    "better-sqlite3": "^11.7.0",
+    "commander": "^12.1.0",
+    "execa": "^9.5.2",
+    "pino": "^9.5.0",
+    "sharp": "^0.33.5",
+    "ulid": "^2.3.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.10.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@biomejs/biome",
+      "better-sqlite3",
+      "esbuild",
+      "sharp"
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+import { execa } from 'execa';
+import { resolve } from 'node:path';
+import { CandidateList, type Candidate } from '../../core/schema.js';
+import { config } from '../../lib/config.js';
+import type { OcrProvider } from './types.js';
+
+const PROMPT = `You will be given a path to an image of a French textbook page.
+Read the image, identify French vocabulary worth teaching at A1–A2 level, and return ONLY a JSON array.
+
+Each item must conform to this TypeScript type:
+{
+  "lemma": string,            // canonical form: infinitive for verbs, masc. singular for nouns/adjectives, lower case
+  "lemma_display": string,    // form to show on the card (e.g. "le chat", "manger")
+  "pos": "noun" | "verb" | "adj" | "adv" | "phrase",
+  "gender": "m" | "f" | null, // only for nouns
+  "sentence": string | null,  // example from the page if useful, otherwise an A1 example
+  "translation": string | null, // Russian translation, short
+  "notes": string | null,      // exception, idiom, or null
+  "confidence": number          // 0..1
+}
+
+Rules:
+- Skip proper nouns, numbers, very rare words.
+- Skip function words unless they are explicitly the subject of the page.
+- Deduplicate within the page; output each lemma at most once.
+- Return ONLY the JSON array. No prose, no fences.`;
+
+function extractJsonArray(stdout: string): string {
+  const trimmed = stdout.trim();
+  if (trimmed.startsWith('[')) return trimmed;
+  // Try to find the first [...] block
+  const start = trimmed.indexOf('[');
+  const end = trimmed.lastIndexOf(']');
+  if (start >= 0 && end > start) return trimmed.slice(start, end + 1);
+  throw new Error('Could not locate JSON array in claude output');
+}
+
+export const claudeCodeOcr: OcrProvider = {
+  id: 'claude_code',
+  async extract(imagePath: string): Promise<Candidate[]> {
+    const absImage = resolve(imagePath);
+    const fullPrompt = `${PROMPT}\n\nImage path: ${absImage}\n`;
+    const result = await execa(
+      config.claudeBin,
+      [
+        '-p',
+        fullPrompt,
+        '--output-format',
+        'text',
+        '--allowedTools',
+        'Read',
+      ],
+      { reject: false, timeout: 5 * 60_000 },
+    );
+    if (result.exitCode !== 0) {
+      throw new Error(`claude exited with ${result.exitCode}: ${result.stderr}`);
+    }
+    const json = extractJsonArray(result.stdout);
+    const parsed = CandidateList.parse(JSON.parse(json));
+    return parsed;
+  },
+};

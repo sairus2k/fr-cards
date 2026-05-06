@@ -1,0 +1,39 @@
+# fr-cards
+
+Semi-automatic Anki card builder for French (A1+) from book scans. See [DESIGN.md](./DESIGN.md) for architecture.
+
+## Quick start
+
+```sh
+pnpm install
+cp .env.example .env   # fill in API keys
+
+# Make sure Anki is running with AnkiConnect installed (plugin code 2055492159).
+pnpm dev setup         # creates DB, deck, note types
+
+# Manual flow (no OCR):
+pnpm dev add -l chat -p noun -g m -s "Le chat dort." -t кот --source "test"
+pnpm dev enrich        # adds audio (and images if REPLICATE_API_TOKEN set)
+pnpm dev push          # uploads to Anki and triggers AnkiWeb sync
+
+# OCR flow (requires `claude` CLI in PATH):
+pnpm dev ingest scans/page-42.jpg --source "Alter Ego A1, p.42"
+pnpm dev review        # picks up the most recent batch
+pnpm dev enrich
+pnpm dev push
+
+pnpm dev status
+```
+
+## Build a binary
+
+```sh
+pnpm build
+node dist/cli/index.js status
+```
+
+## Tests
+
+```sh
+pnpm test
+```
