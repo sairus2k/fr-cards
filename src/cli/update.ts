@@ -34,7 +34,10 @@ async function updateOne(card: CardRow): Promise<boolean> {
     {
       Lemma: card.lemma,
       LemmaDisplay: card.lemma_display,
+      LemmaAudio: '',
       Sentence: card.sentence ?? '',
+      SentenceAudio: '',
+      Image: '',
       TranslationHint: card.translation ?? '',
       PartOfSpeech: card.pos,
       Gender: card.gender ?? '',
