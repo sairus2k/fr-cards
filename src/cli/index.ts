@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
 import { addCommand } from './add.ts';
+import { cleanAudioCommand } from './clean-audio.ts';
 import { enrichCommand } from './enrich.ts';
 import { ingestCommand } from './ingest.ts';
 import { pushCommand } from './push.ts';
@@ -85,6 +86,14 @@ program
   .description('Re-send fields and media of pushed cards to Anki (all pushed cards if no uid).')
   .action(async (uid?: string) => {
     await updateCommand(uid);
+  });
+
+program
+  .command('clean-audio')
+  .description('Re-process already-cached Forvo word audio with ffmpeg trim + denoise.')
+  .option('--force', 're-clean even files marked as already cleaned')
+  .action(async (opts) => {
+    await cleanAudioCommand(opts);
   });
 
 program

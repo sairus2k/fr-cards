@@ -1,3 +1,4 @@
+import { cleanForvoAudio } from '../../lib/audio-cleanup.ts';
 import { cachePath, writeCache } from '../../lib/cache.ts';
 import { config } from '../../lib/config.ts';
 import { sha1 } from '../../lib/hash.ts';
@@ -6,6 +7,7 @@ import type { AudioResult, WordAudioProvider } from './types.ts';
 interface ForvoItem {
   id: number;
   pathmp3: string;
+  pathogg: string;
   num_positive_votes: number;
   num_votes: number;
 }
@@ -34,9 +36,11 @@ export const forvoWordAudio: WordAudioProvider = {
     const item = body.items?.[0];
     if (!item) return null;
 
-    const audio = await fetch(item.pathmp3);
+    const audio = await fetch(item.pathogg);
     if (!audio.ok) return null;
-    writeCache(cf.path, Buffer.from(await audio.arrayBuffer()));
+    const buf = Buffer.from(await audio.arrayBuffer());
+    const cleaned = await cleanForvoAudio(buf);
+    writeCache(cf.path, cleaned);
     return { path: cf.path, hash: sha1(cacheKey), provider: 'forvo' };
   },
 };
