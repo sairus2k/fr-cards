@@ -16,7 +16,7 @@ interface ForvoResponse {
 
 export const forvoWordAudio: WordAudioProvider = {
   id: 'forvo',
-  async fetch(lemma: string): Promise<AudioResult | null> {
+  async fetch(lemma: string, _display?: string): Promise<AudioResult | null> {
     if (!config.forvoApiKey) return null;
     const cacheKey = `forvo:fr:${lemma}`;
     const cf = cachePath('audio/words', cacheKey);

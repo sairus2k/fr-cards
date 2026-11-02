@@ -1,5 +1,4 @@
-import { forvoWordAudio } from '../adapters/audio/forvo.ts';
-import { pickSentenceTts, pickWordTtsFallback } from '../adapters/audio/index.ts';
+import { pickSentenceTts, pickWordAudio, pickWordTtsFallback } from '../adapters/audio/index.ts';
 import type { VoiceRole } from '../adapters/audio/types.ts';
 import { fluxImage } from '../adapters/images/flux.ts';
 import { openaiImage } from '../adapters/images/openai.ts';
@@ -64,6 +63,7 @@ export async function enrichCommand(opts: EnrichOptions): Promise<void> {
   }
 
   const imageProvider = opts.skipImages ? null : pickImageProvider();
+  const wordAudio = pickWordAudio();
   const sentenceTts = pickSentenceTts();
   const wordTtsFallback = pickWordTtsFallback();
 
@@ -77,8 +77,10 @@ export async function enrichCommand(opts: EnrichOptions): Promise<void> {
 
     if (needs.includes('word_audio')) {
       try {
-        const forvo = await forvoWordAudio.fetch(card.lemma);
-        const result = forvo ?? (await wordTtsFallback.fetch(card.lemma, role));
+        const primary = wordAudio
+          ? await wordAudio.fetch(card.lemma, card.lemma_display ?? undefined)
+          : null;
+        const result = primary ?? (await wordTtsFallback.fetch(card.lemma, role));
         recordMedia({
           card_uid: card.uid,
           kind: 'word_audio',

@@ -8,6 +8,12 @@ export const config = {
 
   forvoApiKey: process.env.FORVO_API_KEY ?? '',
 
+  wordAudioProvider: (process.env.WORD_AUDIO_PROVIDER ?? 'forvo') as
+    | 'forvo'
+    | 'shtooka'
+    | 'none',
+  shtookaDataPath: process.env.SHTOOKA_DATA_PATH ?? resolve(process.cwd(), 'data/shtooka'),
+
   ttsProvider: (process.env.TTS_PROVIDER ?? 'google') as 'google' | 'elevenlabs',
 
   googleCredentials: process.env.GOOGLE_APPLICATION_CREDENTIALS ?? '',

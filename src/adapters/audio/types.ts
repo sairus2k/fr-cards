@@ -13,7 +13,7 @@ export type VoiceRole = 'm' | 'f' | 'n';
 export interface WordAudioProvider {
   readonly id: string;
   /** Returns null if not available (e.g. lemma not on Forvo) so caller can fall back. */
-  fetch(lemma: string): Promise<AudioResult | null>;
+  fetch(lemma: string, display?: string): Promise<AudioResult | null>;
 }
 
 export interface WordTtsProvider {
