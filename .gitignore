@@ -12,3 +12,6 @@ scans/
 # Editor
 .vscode/
 .idea/
+
+# Backlog.md (local-only task tracking)
+.backlog/
