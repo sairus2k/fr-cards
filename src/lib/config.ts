@@ -1,4 +1,10 @@
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+
+// Loaded here rather than via `node --env-file` so the built CLI and the fr-cards bin
+// get it too. Variables already set in the environment are not overridden.
+const envPath = resolve(process.cwd(), '.env');
+if (existsSync(envPath)) process.loadEnvFile(envPath);
 
 export const config = {
   ankiConnectUrl: process.env.ANKI_CONNECT_URL ?? 'http://127.0.0.1:8765',
