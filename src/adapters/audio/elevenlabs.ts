@@ -1,7 +1,7 @@
-import { cachePath, writeCache } from '../../lib/cache.js';
-import { config } from '../../lib/config.js';
-import { sha1 } from '../../lib/hash.js';
-import type { AudioResult, SentenceAudioProvider } from './types.js';
+import { cachePath, writeCache } from '../../lib/cache.ts';
+import { config } from '../../lib/config.ts';
+import { sha1 } from '../../lib/hash.ts';
+import type { AudioResult, SentenceAudioProvider } from './types.ts';
 
 const PROVIDER = 'elevenlabs';
 

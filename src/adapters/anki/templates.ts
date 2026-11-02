@@ -1,4 +1,4 @@
-import { config } from '../../lib/config.js';
+import { config } from '../../lib/config.ts';
 
 export const VOCAB_FIELDS = [
   'UID',

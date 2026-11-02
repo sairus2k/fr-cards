@@ -1,4 +1,4 @@
-import { config } from '../../lib/config.js';
+import { config } from '../../lib/config.ts';
 
 export interface AnkiNoteFields {
   [field: string]: string;
@@ -27,12 +27,12 @@ export interface AddNoteInput {
 }
 
 export class AnkiConnectError extends Error {
-  constructor(
-    message: string,
-    public readonly action?: string,
-  ) {
+  readonly action?: string;
+
+  constructor(message: string, action?: string) {
     super(message);
     this.name = 'AnkiConnectError';
+    this.action = action;
   }
 }
 

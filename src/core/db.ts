@@ -1,8 +1,8 @@
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import Database from 'better-sqlite3';
-import { config } from '../lib/config.js';
-import type { CardRow, CardStatus, MediaKind, MediaRow, PartOfSpeech } from './schema.js';
+import { config } from '../lib/config.ts';
+import type { CardRow, CardStatus, MediaKind, MediaRow, PartOfSpeech } from './schema.ts';
 
 let _db: Database.Database | null = null;
 

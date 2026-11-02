@@ -1,8 +1,8 @@
 import { execa } from 'execa';
 import { resolve } from 'node:path';
-import { CandidateList, type Candidate } from '../../core/schema.js';
-import { config } from '../../lib/config.js';
-import type { OcrProvider } from './types.js';
+import { CandidateList, type Candidate } from '../../core/schema.ts';
+import { config } from '../../lib/config.ts';
+import type { OcrProvider } from './types.ts';
 
 const PROMPT = `You will be given a path to an image of a French textbook page.
 Read the image, identify French vocabulary worth teaching at A1–A2 level, and return ONLY a JSON array.

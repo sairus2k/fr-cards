@@ -1,6 +1,6 @@
-import { anki } from '../adapters/anki/connect.js';
-import { counts, mediaCoverage, migrate } from '../core/db.js';
-import { config } from '../lib/config.js';
+import { anki } from '../adapters/anki/connect.ts';
+import { counts, mediaCoverage, migrate } from '../core/db.ts';
+import { config } from '../lib/config.ts';
 
 export async function statusCommand(): Promise<void> {
   migrate();

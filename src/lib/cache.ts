@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { config } from './config.js';
-import { sha1 } from './hash.js';
+import { config } from './config.ts';
+import { sha1 } from './hash.ts';
 
 export type MediaCategory = 'audio/words' | 'audio/sentences' | 'images';
 

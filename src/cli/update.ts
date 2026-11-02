@@ -1,8 +1,8 @@
 import { extname } from 'node:path';
-import { anki, type AnkiMediaAttachment } from '../adapters/anki/connect.js';
-import { getCard, getMedia, getSources, listByStatus, migrate } from '../core/db.js';
-import type { CardRow, MediaRow } from '../core/schema.js';
-import { log } from '../lib/log.js';
+import { anki, type AnkiMediaAttachment } from '../adapters/anki/connect.ts';
+import { getCard, getMedia, getSources, listByStatus, migrate } from '../core/db.ts';
+import type { CardRow, MediaRow } from '../core/schema.ts';
+import { log } from '../lib/log.ts';
 
 function ankiFilename(uid: string, kind: MediaRow['kind'], path: string): string {
   const ext = extname(path).slice(1) || (kind === 'image' ? 'jpg' : 'mp3');

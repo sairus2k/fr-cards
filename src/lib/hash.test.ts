@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sha1, uidFor } from './hash.js';
+import { sha1, uidFor } from './hash.ts';
 
 describe('sha1', () => {
   it('produces stable hex digest', () => {

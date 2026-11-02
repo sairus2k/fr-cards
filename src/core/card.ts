@@ -1,5 +1,5 @@
-import { uidFor } from '../lib/hash.js';
-import type { Candidate, PartOfSpeech } from './schema.js';
+import { uidFor } from '../lib/hash.ts';
+import type { Candidate, PartOfSpeech } from './schema.ts';
 
 export function buildUid(lemma: string, pos: PartOfSpeech): string {
   return uidFor(lemma, pos);

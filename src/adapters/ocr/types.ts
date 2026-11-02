@@ -1,4 +1,4 @@
-import type { Candidate } from '../../core/schema.js';
+import type { Candidate } from '../../core/schema.ts';
 
 export interface OcrProvider {
   readonly id: string;

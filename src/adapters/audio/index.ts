@@ -1,7 +1,7 @@
-import { config } from '../../lib/config.js';
-import { elevenLabsSentenceTts, elevenLabsWordTts } from './elevenlabs.js';
-import { googleSentenceTts, googleWordTts } from './google-tts.js';
-import type { AudioResult, SentenceAudioProvider } from './types.js';
+import { config } from '../../lib/config.ts';
+import { elevenLabsSentenceTts, elevenLabsWordTts } from './elevenlabs.ts';
+import { googleSentenceTts, googleWordTts } from './google-tts.ts';
+import type { AudioResult, SentenceAudioProvider } from './types.ts';
 
 export function pickSentenceTts(): SentenceAudioProvider {
   switch (config.ttsProvider) {

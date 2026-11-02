@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultLemmaDisplay, normalizeCandidate } from './card.js';
+import { defaultLemmaDisplay, normalizeCandidate } from './card.ts';
 
 describe('defaultLemmaDisplay', () => {
   it('adds le for masculine nouns', () => {

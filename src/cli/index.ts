@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
-import { addCommand } from './add.js';
-import { enrichCommand } from './enrich.js';
-import { ingestCommand } from './ingest.js';
-import { pushCommand } from './push.js';
-import { reviewCommand } from './review.js';
-import { setupCommand } from './setup.js';
-import { statusCommand } from './status.js';
-import { updateCommand } from './update.js';
-import { voicesCommand } from './voices.js';
+import { addCommand } from './add.ts';
+import { enrichCommand } from './enrich.ts';
+import { ingestCommand } from './ingest.ts';
+import { pushCommand } from './push.ts';
+import { reviewCommand } from './review.ts';
+import { setupCommand } from './setup.ts';
+import { statusCommand } from './status.ts';
+import { updateCommand } from './update.ts';
+import { voicesCommand } from './voices.ts';
 
 const program = new Command();
 program

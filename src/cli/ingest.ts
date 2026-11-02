@@ -1,15 +1,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ulid } from 'ulid';
-import { claudeCodeOcr } from '../adapters/ocr/claude-code.js';
-import { buildUid, normalizeCandidate } from '../core/card.js';
+import { claudeCodeOcr } from '../adapters/ocr/claude-code.ts';
+import { buildUid, normalizeCandidate } from '../core/card.ts';
 import {
   addBatchCandidate,
   createBatch,
   findCardByLemmaPos,
   migrate,
-} from '../core/db.js';
-import { config } from '../lib/config.js';
+} from '../core/db.ts';
+import { config } from '../lib/config.ts';
 
 export interface IngestOptions {
   source?: string;

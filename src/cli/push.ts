@@ -1,5 +1,5 @@
 import { extname } from 'node:path';
-import { anki, type AddNoteInput, type AnkiMediaAttachment } from '../adapters/anki/connect.js';
+import { anki, type AddNoteInput, type AnkiMediaAttachment } from '../adapters/anki/connect.ts';
 import {
   getMedia,
   getSources,
@@ -7,10 +7,10 @@ import {
   migrate,
   setAnkiNoteId,
   setStatus,
-} from '../core/db.js';
-import type { CardRow, MediaRow } from '../core/schema.js';
-import { config } from '../lib/config.js';
-import { log } from '../lib/log.js';
+} from '../core/db.ts';
+import type { CardRow, MediaRow } from '../core/schema.ts';
+import { config } from '../lib/config.ts';
+import { log } from '../lib/log.ts';
 
 export interface PushOptions {
   dryRun?: boolean;

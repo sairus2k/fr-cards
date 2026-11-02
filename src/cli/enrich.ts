@@ -1,8 +1,8 @@
-import { forvoWordAudio } from '../adapters/audio/forvo.js';
-import { pickSentenceTts, pickWordTtsFallback } from '../adapters/audio/index.js';
-import { fluxImage } from '../adapters/images/flux.js';
-import { openaiImage } from '../adapters/images/openai.js';
-import type { ImageProvider } from '../adapters/images/types.js';
+import { forvoWordAudio } from '../adapters/audio/forvo.ts';
+import { pickSentenceTts, pickWordTtsFallback } from '../adapters/audio/index.ts';
+import { fluxImage } from '../adapters/images/flux.ts';
+import { openaiImage } from '../adapters/images/openai.ts';
+import type { ImageProvider } from '../adapters/images/types.ts';
 import {
   getCard,
   getMediaByKind,
@@ -10,10 +10,10 @@ import {
   migrate,
   recordMedia,
   setStatus,
-} from '../core/db.js';
-import type { CardRow, MediaKind } from '../core/schema.js';
-import { config } from '../lib/config.js';
-import { log } from '../lib/log.js';
+} from '../core/db.ts';
+import type { CardRow, MediaKind } from '../core/schema.ts';
+import { config } from '../lib/config.ts';
+import { log } from '../lib/log.ts';
 
 export interface EnrichOptions {
   missingOnly?: boolean;

@@ -1,7 +1,7 @@
 import { confirm, editor, input, select } from '@inquirer/prompts';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { buildUid, normalizeCandidate } from '../core/card.js';
+import { buildUid, normalizeCandidate } from '../core/card.ts';
 import {
   addSource,
   findCardByLemmaPos,
@@ -9,9 +9,9 @@ import {
   setBatchCandidateDecision,
   setBatchStatus,
   upsertCard,
-} from '../core/db.js';
-import { Candidate } from '../core/schema.js';
-import { config } from '../lib/config.js';
+} from '../core/db.ts';
+import { Candidate } from '../core/schema.ts';
+import { config } from '../lib/config.ts';
 
 interface PendingFile {
   batch_id: string;

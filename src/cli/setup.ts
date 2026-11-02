@@ -1,8 +1,8 @@
 import { mkdirSync } from 'node:fs';
-import { anki } from '../adapters/anki/connect.js';
-import { clozeModel, vocabModel } from '../adapters/anki/templates.js';
-import { migrate } from '../core/db.js';
-import { config } from '../lib/config.js';
+import { anki } from '../adapters/anki/connect.ts';
+import { clozeModel, vocabModel } from '../adapters/anki/templates.ts';
+import { migrate } from '../core/db.ts';
+import { config } from '../lib/config.ts';
 
 export async function setupCommand(): Promise<void> {
   console.log('Creating local data directories...');

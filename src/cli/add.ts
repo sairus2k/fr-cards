@@ -1,7 +1,7 @@
 import { input, select } from '@inquirer/prompts';
-import { buildUid, normalizeCandidate } from '../core/card.js';
-import { addSource, findCardByLemmaPos, migrate, upsertCard } from '../core/db.js';
-import { Candidate, PartOfSpeech } from '../core/schema.js';
+import { buildUid, normalizeCandidate } from '../core/card.ts';
+import { addSource, findCardByLemmaPos, migrate, upsertCard } from '../core/db.ts';
+import { Candidate, PartOfSpeech } from '../core/schema.ts';
 
 export interface AddOptions {
   lemma?: string;
