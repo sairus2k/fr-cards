@@ -12,10 +12,16 @@ export const config = {
 
   googleCredentials: process.env.GOOGLE_APPLICATION_CREDENTIALS ?? '',
   googleTtsVoice: process.env.GOOGLE_TTS_VOICE ?? 'fr-FR-Neural2-D',
+  googleTtsVoiceM: process.env.GOOGLE_TTS_VOICE_M ?? '',
+  googleTtsVoiceF: process.env.GOOGLE_TTS_VOICE_F ?? '',
+  googleTtsVoiceN: process.env.GOOGLE_TTS_VOICE_N ?? '',
   googleTtsLang: process.env.GOOGLE_TTS_LANG ?? 'fr-FR',
 
   elevenLabsApiKey: process.env.ELEVENLABS_API_KEY ?? '',
   elevenLabsVoiceId: process.env.ELEVENLABS_VOICE_ID ?? '',
+  elevenLabsVoiceIdM: process.env.ELEVENLABS_VOICE_ID_M ?? '',
+  elevenLabsVoiceIdF: process.env.ELEVENLABS_VOICE_ID_F ?? '',
+  elevenLabsVoiceIdN: process.env.ELEVENLABS_VOICE_ID_N ?? '',
   elevenLabsModelId: process.env.ELEVENLABS_MODEL_ID ?? 'eleven_multilingual_v2',
 
   imageProvider: (process.env.IMAGE_PROVIDER ?? 'flux') as 'flux' | 'openai' | 'none',

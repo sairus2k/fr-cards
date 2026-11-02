@@ -2,7 +2,24 @@ import { existsSync, readFileSync } from 'node:fs';
 import { cachePath, writeCache } from '../../lib/cache.ts';
 import { config } from '../../lib/config.ts';
 import { sha1 } from '../../lib/hash.ts';
-import type { AudioResult, SentenceAudioProvider } from './types.ts';
+import type {
+  AudioResult,
+  SentenceAudioProvider,
+  VoiceRole,
+  WordTtsProvider,
+} from './types.ts';
+
+function resolveVoice(role: VoiceRole): string {
+  const fallback = config.googleTtsVoice;
+  switch (role) {
+    case 'm':
+      return config.googleTtsVoiceM || fallback;
+    case 'f':
+      return config.googleTtsVoiceF || fallback;
+    case 'n':
+      return config.googleTtsVoiceN || fallback;
+  }
+}
 
 interface ServiceAccount {
   client_email: string;
@@ -65,8 +82,10 @@ async function getAccessToken(): Promise<string> {
 async function synthesize(
   text: string,
   category: 'audio/words' | 'audio/sentences',
+  role: VoiceRole,
 ): Promise<AudioResult> {
-  const cacheKey = `google_tts:${config.googleTtsLang}:${config.googleTtsVoice}:${text}`;
+  const voice = resolveVoice(role);
+  const cacheKey = `google_tts:${config.googleTtsLang}:${voice}:${text}`;
   const cf = cachePath(category, cacheKey);
   if (cf.hit) return { path: cf.path, hash: cf.hash, provider: 'google_tts' };
 
@@ -79,7 +98,7 @@ async function synthesize(
     },
     body: JSON.stringify({
       input: { text },
-      voice: { languageCode: config.googleTtsLang, name: config.googleTtsVoice },
+      voice: { languageCode: config.googleTtsLang, name: voice },
       audioConfig: { audioEncoding: 'MP3' },
     }),
   });
@@ -93,15 +112,15 @@ async function synthesize(
 
 export const googleSentenceTts: SentenceAudioProvider = {
   id: 'google_tts',
-  async fetch(sentence: string) {
-    return synthesize(sentence, 'audio/sentences');
+  async fetch(sentence: string, role: VoiceRole) {
+    return synthesize(sentence, 'audio/sentences', role);
   },
 };
 
 /** Fallback word TTS — never returns null (synthesizer always succeeds or throws). */
-export const googleWordTts: { id: string; fetch: (l: string) => Promise<AudioResult> } = {
+export const googleWordTts: WordTtsProvider = {
   id: 'google_tts',
-  async fetch(lemma: string): Promise<AudioResult> {
-    return synthesize(lemma, 'audio/words');
+  async fetch(lemma: string, role: VoiceRole): Promise<AudioResult> {
+    return synthesize(lemma, 'audio/words', role);
   },
 };

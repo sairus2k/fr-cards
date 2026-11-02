@@ -1,5 +1,6 @@
 import { forvoWordAudio } from '../adapters/audio/forvo.ts';
 import { pickSentenceTts, pickWordTtsFallback } from '../adapters/audio/index.ts';
+import type { VoiceRole } from '../adapters/audio/types.ts';
 import { fluxImage } from '../adapters/images/flux.ts';
 import { openaiImage } from '../adapters/images/openai.ts';
 import type { ImageProvider } from '../adapters/images/types.ts';
@@ -70,12 +71,14 @@ export async function enrichCommand(opts: EnrichOptions): Promise<void> {
     const needs = neededMedia(card, !!imageProvider);
     if (opts.missingOnly && needs.length === 0) continue;
 
+    const role: VoiceRole = card.gender === 'm' ? 'm' : card.gender === 'f' ? 'f' : 'n';
+
     let progressed = false;
 
     if (needs.includes('word_audio')) {
       try {
         const forvo = await forvoWordAudio.fetch(card.lemma);
-        const result = forvo ?? (await wordTtsFallback.fetch(card.lemma));
+        const result = forvo ?? (await wordTtsFallback.fetch(card.lemma, role));
         recordMedia({
           card_uid: card.uid,
           kind: 'word_audio',
@@ -91,7 +94,7 @@ export async function enrichCommand(opts: EnrichOptions): Promise<void> {
 
     if (needs.includes('sentence_audio') && card.sentence) {
       try {
-        const result = await sentenceTts.fetch(card.sentence);
+        const result = await sentenceTts.fetch(card.sentence, role);
         recordMedia({
           card_uid: card.uid,
           kind: 'sentence_audio',

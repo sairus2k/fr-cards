@@ -1,26 +1,48 @@
 import { cachePath, writeCache } from '../../lib/cache.ts';
 import { config } from '../../lib/config.ts';
 import { sha1 } from '../../lib/hash.ts';
-import type { AudioResult, SentenceAudioProvider } from './types.ts';
+import type {
+  AudioResult,
+  SentenceAudioProvider,
+  VoiceRole,
+  WordTtsProvider,
+} from './types.ts';
 
 const PROVIDER = 'elevenlabs';
+
+function resolveVoiceId(role: VoiceRole): string {
+  const fallback = config.elevenLabsVoiceId;
+  switch (role) {
+    case 'm':
+      return config.elevenLabsVoiceIdM || fallback;
+    case 'f':
+      return config.elevenLabsVoiceIdF || fallback;
+    case 'n':
+      return config.elevenLabsVoiceIdN || fallback;
+  }
+}
 
 async function synthesize(
   text: string,
   category: 'audio/words' | 'audio/sentences',
+  role: VoiceRole,
 ): Promise<AudioResult> {
   if (!config.elevenLabsApiKey) {
     throw new Error('ELEVENLABS_API_KEY is not set');
   }
-  if (!config.elevenLabsVoiceId) {
-    throw new Error('ELEVENLABS_VOICE_ID is not set');
+  const voiceId = resolveVoiceId(role);
+  if (!voiceId) {
+    throw new Error(
+      `ElevenLabs voice id for role "${role}" is not set ` +
+        '(set ELEVENLABS_VOICE_ID, or per-role ELEVENLABS_VOICE_ID_M/_F/_N)',
+    );
   }
-  const cacheKey = `${PROVIDER}:${config.elevenLabsModelId}:${config.elevenLabsVoiceId}:${text}`;
+  const cacheKey = `${PROVIDER}:${config.elevenLabsModelId}:${voiceId}:${text}`;
   const cf = cachePath(category, cacheKey);
   if (cf.hit) return { path: cf.path, hash: cf.hash, provider: PROVIDER };
 
   const url =
-    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(config.elevenLabsVoiceId)}` +
+    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}` +
     '?output_format=mp3_44100_128';
   const res = await fetch(url, {
     method: 'POST',
@@ -45,14 +67,14 @@ async function synthesize(
 
 export const elevenLabsSentenceTts: SentenceAudioProvider = {
   id: PROVIDER,
-  async fetch(sentence: string) {
-    return synthesize(sentence, 'audio/sentences');
+  async fetch(sentence: string, role: VoiceRole) {
+    return synthesize(sentence, 'audio/sentences', role);
   },
 };
 
-export const elevenLabsWordTts: { id: string; fetch: (l: string) => Promise<AudioResult> } = {
+export const elevenLabsWordTts: WordTtsProvider = {
   id: PROVIDER,
-  async fetch(lemma: string): Promise<AudioResult> {
-    return synthesize(lemma, 'audio/words');
+  async fetch(lemma: string, role: VoiceRole): Promise<AudioResult> {
+    return synthesize(lemma, 'audio/words', role);
   },
 };
