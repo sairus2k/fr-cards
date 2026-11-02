@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@inquirer/prompts": "^7.2.1",
-    "better-sqlite3": "^11.7.0",
+    "better-sqlite3": "^13.0.3",
     "commander": "^12.1.0",
     "execa": "^9.5.2",
     "pino": "^9.5.0",
