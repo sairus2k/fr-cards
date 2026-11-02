@@ -57,8 +57,12 @@ program
 program
   .command('review [batch-id]')
   .description('Triage candidates from a batch (defaults to most recent).')
-  .action(async (batchId?: string) => {
-    await reviewCommand(batchId);
+  .option(
+    '--accept-all',
+    'accept every undecided candidate without prompting (existing cards get the source merged)',
+  )
+  .action(async (batchId: string | undefined, opts) => {
+    await reviewCommand(batchId, opts);
   });
 
 program

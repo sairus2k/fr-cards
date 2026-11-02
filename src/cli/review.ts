@@ -40,7 +40,54 @@ function findLatestBatch(): string | null {
   return last ? last.replace(/\.json$/, '') : null;
 }
 
-export async function reviewCommand(batchId?: string): Promise<void> {
+type Decision = 'accept' | 'reject' | 'edit' | 'merge';
+
+function acceptItem(
+  data: PendingFile,
+  item: PendingItem,
+  final: Candidate,
+  decision: 'accept' | 'edit',
+) {
+  const norm = normalizeCandidate(final);
+  const uid = buildUid(norm.lemma, norm.pos);
+  upsertCard({
+    uid,
+    lemma: norm.lemma,
+    lemma_display: norm.lemma_display,
+    pos: norm.pos,
+    gender: norm.gender ?? null,
+    sentence: norm.sentence ?? null,
+    translation: norm.translation ?? null,
+    notes: norm.notes ?? null,
+    status: 'reviewed',
+  });
+  if (data.source) addSource(uid, data.source);
+  item.decision = decision;
+  setBatchCandidateDecision(data.batch_id, item.uid, decision);
+}
+
+function mergeItem(data: PendingFile, item: PendingItem) {
+  const existing = findCardByLemmaPos(item.candidate.lemma, item.candidate.pos);
+  if (existing && data.source) {
+    addSource(existing.uid, data.source);
+    console.log(`Source added to existing card ${existing.uid}.`);
+  }
+  item.decision = 'merge';
+  setBatchCandidateDecision(data.batch_id, item.uid, 'merge');
+}
+
+function printTally(tally: Record<Decision, number>) {
+  console.log(
+    `\nDone — ${tally.accept} accepted, ${tally.edit} edited, ` +
+      `${tally.reject} rejected, ${tally.merge} merged.`,
+  );
+}
+
+export interface ReviewOptions {
+  acceptAll?: boolean;
+}
+
+export async function reviewCommand(batchId?: string, opts: ReviewOptions = {}): Promise<void> {
   migrate();
   const id = batchId ?? findLatestBatch();
   if (!id) {
@@ -62,6 +109,26 @@ export async function reviewCommand(batchId?: string): Promise<void> {
   );
   const tally = { accept: 0, edit: 0, reject: 0, merge: 0 };
   for (const i of data.items) if (i.decision) tally[i.decision]++;
+
+  if (opts.acceptAll) {
+    for (const item of data.items) {
+      if (item.decision) continue;
+      // Looked up now rather than trusting item.duplicate from ingest time: an earlier
+      // item in this same batch may already have created the card.
+      const c = normalizeCandidate(item.candidate);
+      if (findCardByLemmaPos(c.lemma, c.pos)) {
+        mergeItem(data, item);
+        tally.merge++;
+      } else {
+        acceptItem(data, item, c, 'accept');
+        tally.accept++;
+      }
+    }
+    writeFileSync(file, JSON.stringify(data, null, 2));
+    setBatchStatus(data.batch_id, 'reviewed');
+    printTally(tally);
+    return;
+  }
 
   let seen = 0;
   for (const item of data.items) {
@@ -121,44 +188,20 @@ export async function reviewCommand(batchId?: string): Promise<void> {
     }
 
     if (choice === 'merge') {
-      const existing = findCardByLemmaPos(c.lemma, c.pos);
-      if (existing && data.source) {
-        addSource(existing.uid, data.source);
-        console.log(`Source added to existing card ${existing.uid}.`);
-      }
-      item.decision = 'merge';
-      setBatchCandidateDecision(data.batch_id, item.uid, 'merge');
+      mergeItem(data, item);
       tally.merge++;
       continue;
     }
 
-    // accept or edit -> commit to DB
-    const norm = normalizeCandidate(final);
-    const uid = buildUid(norm.lemma, norm.pos);
-    upsertCard({
-      uid,
-      lemma: norm.lemma,
-      lemma_display: norm.lemma_display,
-      pos: norm.pos,
-      gender: norm.gender ?? null,
-      sentence: norm.sentence ?? null,
-      translation: norm.translation ?? null,
-      notes: norm.notes ?? null,
-      status: 'reviewed',
-    });
-    if (data.source) addSource(uid, data.source);
-    item.decision = choice === 'edit' ? 'edit' : 'accept';
-    setBatchCandidateDecision(data.batch_id, item.uid, item.decision);
-    tally[item.decision]++;
+    const decision = choice === 'edit' ? 'edit' : 'accept';
+    acceptItem(data, item, final, decision);
+    tally[decision]++;
   }
 
   writeFileSync(file, JSON.stringify(data, null, 2));
   setBatchStatus(data.batch_id, 'reviewed');
 
-  console.log(
-    `\nDone — ${tally.accept} accepted, ${tally.edit} edited, ` +
-      `${tally.reject} rejected, ${tally.merge} merged.`,
-  );
+  printTally(tally);
 
   if (await confirm({ message: 'Delete pending file?', default: false })) {
     const { unlinkSync } = await import('node:fs');
