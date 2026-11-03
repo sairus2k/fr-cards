@@ -42,13 +42,5 @@
       "name": "pnpm",
       "onFail": "error"
     }
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@biomejs/biome",
-      "better-sqlite3",
-      "esbuild",
-      "sharp"
-    ]
   }
 }
