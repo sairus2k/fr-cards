@@ -37,6 +37,12 @@
   "engines": {
     "node": ">=22"
   },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "onFail": "error"
+    }
+  },
   "pnpm": {
     "onlyBuiltDependencies": [
       "@biomejs/biome",
