@@ -28,7 +28,9 @@ export async function statusCommand(): Promise<void> {
   try {
     const v = await anki.ping();
     const inDeck = await anki.findNotes(`deck:"${config.ankiDeck}"`);
-    console.log(`Anki: connected (AnkiConnect v${v}), ${inDeck.length} notes in "${config.ankiDeck}"`);
+    console.log(
+      `Anki: connected (AnkiConnect v${v}), ${inDeck.length} notes in "${config.ankiDeck}"`,
+    );
   } catch (err) {
     console.log(`Anki: unreachable (${(err as Error).message})`);
   }

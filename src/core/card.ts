@@ -15,9 +15,8 @@ export function defaultLemmaDisplay(lemma: string, pos: PartOfSpeech, gender?: '
 export function normalizeCandidate(c: Candidate): Candidate {
   const lemma = c.lemma.trim().toLowerCase();
   const rawDisplay = c.lemma_display?.trim();
-  const lemma_display = rawDisplay && rawDisplay.length > 0
-    ? rawDisplay
-    : defaultLemmaDisplay(lemma, c.pos, c.gender);
+  const lemma_display =
+    rawDisplay && rawDisplay.length > 0 ? rawDisplay : defaultLemmaDisplay(lemma, c.pos, c.gender);
   return {
     ...c,
     lemma,

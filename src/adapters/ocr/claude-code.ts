@@ -1,6 +1,6 @@
-import { execa } from 'execa';
 import { resolve } from 'node:path';
-import { CandidateList, type Candidate } from '../../core/schema.ts';
+import { execa } from 'execa';
+import { type Candidate, CandidateList } from '../../core/schema.ts';
 import { config } from '../../lib/config.ts';
 import type { OcrProvider } from './types.ts';
 
@@ -42,14 +42,7 @@ export const claudeCodeOcr: OcrProvider = {
     const fullPrompt = `${PROMPT}\n\nImage path: ${absImage}\n`;
     const result = await execa(
       config.claudeBin,
-      [
-        '-p',
-        fullPrompt,
-        '--output-format',
-        'text',
-        '--allowedTools',
-        'Read',
-      ],
+      ['-p', fullPrompt, '--output-format', 'text', '--allowedTools', 'Read'],
       { reject: false, timeout: 5 * 60_000 },
     );
     if (result.failed) {

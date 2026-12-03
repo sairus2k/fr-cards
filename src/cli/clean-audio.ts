@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, unlinkSync } from 'node:fs';
-import { cleanForvoAudio } from '../lib/audio-cleanup.ts';
 import { getDb, migrate } from '../core/db.ts';
+import { cleanForvoAudio } from '../lib/audio-cleanup.ts';
 import { writeCache } from '../lib/cache.ts';
 
 interface ForvoMediaRow {

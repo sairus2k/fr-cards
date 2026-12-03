@@ -1,5 +1,5 @@
 import { extname } from 'node:path';
-import { anki, type AnkiMediaAttachment } from '../adapters/anki/connect.ts';
+import { type AnkiMediaAttachment, anki } from '../adapters/anki/connect.ts';
 import { getCard, getMedia, getSources, listByStatus, migrate } from '../core/db.ts';
 import type { CardRow, MediaRow } from '../core/schema.ts';
 import { log } from '../lib/log.ts';

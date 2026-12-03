@@ -21,10 +21,7 @@ function loadIndex(): ShtookaIndex {
   const lemmaMap = new Map<string, string>();
   const indexPath = resolve(config.shtookaDataPath, 'index.tags.txt');
   if (!existsSync(indexPath)) {
-    log.warn(
-      { path: indexPath },
-      'shtooka index not found; provider returns null for all lookups',
-    );
+    log.warn({ path: indexPath }, 'shtooka index not found; provider returns null for all lookups');
     indexCache = { displayMap, lemmaMap };
     return indexCache;
   }
@@ -60,13 +57,19 @@ async function transcodeFlacToMp3(flacPath: string): Promise<Buffer> {
   const result = await execa(
     'ffmpeg',
     [
-      '-loglevel', 'error',
+      '-loglevel',
+      'error',
       '-hide_banner',
-      '-i', flacPath,
-      '-ac', '1',
-      '-c:a', 'libmp3lame',
-      '-q:a', '4',
-      '-f', 'mp3',
+      '-i',
+      flacPath,
+      '-ac',
+      '1',
+      '-c:a',
+      'libmp3lame',
+      '-q:a',
+      '4',
+      '-f',
+      'mp3',
       'pipe:1',
     ],
     { encoding: 'buffer' },

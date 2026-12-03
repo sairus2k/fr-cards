@@ -49,11 +49,7 @@ export async function enrichCommand(opts: EnrichOptions): Promise<void> {
   } else {
     // Include pushed cards too — we can backfill media that was missing at push time
     // and `update` will re-send the new media to Anki afterwards.
-    cards = [
-      ...listByStatus('reviewed'),
-      ...listByStatus('enriched'),
-      ...listByStatus('pushed'),
-    ];
+    cards = [...listByStatus('reviewed'), ...listByStatus('enriched'), ...listByStatus('pushed')];
   }
   const limit = opts.limit != null ? Number(opts.limit) : null;
   if (limit != null && Number.isFinite(limit)) cards = cards.slice(0, limit);

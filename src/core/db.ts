@@ -121,9 +121,7 @@ export function setAnkiNoteId(uid: string, ankiNoteId: number): void {
 
 export function addSource(uid: string, source: string): void {
   getDb()
-    .prepare(
-      'INSERT OR IGNORE INTO sources (card_uid, source, added_at) VALUES (?, ?, ?)',
-    )
+    .prepare('INSERT OR IGNORE INTO sources (card_uid, source, added_at) VALUES (?, ?, ?)')
     .run(uid, source, Date.now());
 }
 
@@ -151,15 +149,16 @@ export function getMedia(uid: string): MediaRow[] {
 }
 
 export function getMediaByKind(uid: string, kind: MediaKind): MediaRow | undefined {
-  return getDb()
-    .prepare('SELECT * FROM media WHERE card_uid = ? AND kind = ?')
-    .get(uid, kind) as MediaRow | undefined;
+  return getDb().prepare('SELECT * FROM media WHERE card_uid = ? AND kind = ?').get(uid, kind) as
+    | MediaRow
+    | undefined;
 }
 
 export function counts(): Record<CardStatus, number> {
-  const rows = getDb()
-    .prepare('SELECT status, COUNT(*) as n FROM cards GROUP BY status')
-    .all() as { status: CardStatus; n: number }[];
+  const rows = getDb().prepare('SELECT status, COUNT(*) as n FROM cards GROUP BY status').all() as {
+    status: CardStatus;
+    n: number;
+  }[];
   const out: Record<CardStatus, number> = {
     pending: 0,
     reviewed: 0,
@@ -183,7 +182,9 @@ export function mediaCoverage(): MediaCoverage {
   const db = getDb();
   const total = (db.prepare('SELECT COUNT(*) as n FROM cards').get() as { n: number }).n;
   const withSentence = (
-    db.prepare("SELECT COUNT(*) as n FROM cards WHERE sentence IS NOT NULL AND sentence <> ''").get() as {
+    db
+      .prepare("SELECT COUNT(*) as n FROM cards WHERE sentence IS NOT NULL AND sentence <> ''")
+      .get() as {
       n: number;
     }
   ).n;

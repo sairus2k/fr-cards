@@ -2,12 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { cachePath, writeCache } from '../../lib/cache.ts';
 import { config } from '../../lib/config.ts';
 import { sha1 } from '../../lib/hash.ts';
-import type {
-  AudioResult,
-  SentenceAudioProvider,
-  VoiceRole,
-  WordTtsProvider,
-} from './types.ts';
+import type { AudioResult, SentenceAudioProvider, VoiceRole, WordTtsProvider } from './types.ts';
 
 function resolveVoice(role: VoiceRole): string {
   const fallback = config.googleTtsVoice;
@@ -52,8 +47,7 @@ async function getAccessToken(): Promise<string> {
     iat: now,
   };
   const header = { alg: 'RS256', typ: 'JWT' };
-  const b64 = (obj: unknown) =>
-    Buffer.from(JSON.stringify(obj)).toString('base64url');
+  const b64 = (obj: unknown) => Buffer.from(JSON.stringify(obj)).toString('base64url');
   const unsigned = `${b64(header)}.${b64(claim)}`;
   const signer = createSign('RSA-SHA256');
   signer.update(unsigned);

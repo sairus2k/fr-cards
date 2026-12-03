@@ -1,6 +1,6 @@
-import { confirm, editor, input, select } from '@inquirer/prompts';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { confirm, editor, input, select } from '@inquirer/prompts';
 import { buildUid, normalizeCandidate } from '../core/card.ts';
 import {
   addSource,
@@ -143,7 +143,9 @@ export async function reviewCommand(batchId?: string, opts: ReviewOptions = {}):
       `\n──── [${overall}/${total}] · ${seen}/${remaining} this run · ` +
         `✓${tally.accept} ✎${tally.edit} ✗${tally.reject} ⇆${tally.merge} ────`,
     );
-    console.log(`Lemma:      ${c.lemma_display}  (${c.lemma}, ${c.pos}${c.gender ? `, ${c.gender}` : ''})`);
+    console.log(
+      `Lemma:      ${c.lemma_display}  (${c.lemma}, ${c.pos}${c.gender ? `, ${c.gender}` : ''})`,
+    );
     if (c.sentence) console.log(`Sentence:   ${c.sentence}`);
     if (c.translation) console.log(`Translation:${c.translation}`);
     if (c.notes) console.log(`Notes:      ${c.notes}`);

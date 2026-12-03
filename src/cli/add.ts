@@ -22,8 +22,7 @@ export async function addCommand(opts: AddOptions): Promise<void> {
   const interactive = !opts.lemma;
 
   const lemma =
-    opts.lemma ??
-    (await input({ message: 'Lemma (canonical form)', validate: (v) => !!v.trim() }));
+    opts.lemma ?? (await input({ message: 'Lemma (canonical form)', validate: (v) => !!v.trim() }));
   const pos =
     (opts.pos as ReturnType<typeof PartOfSpeech.parse> | undefined) ??
     (interactive

@@ -1,5 +1,5 @@
 import { extname } from 'node:path';
-import { anki, type AddNoteInput, type AnkiMediaAttachment } from '../adapters/anki/connect.ts';
+import { type AddNoteInput, type AnkiMediaAttachment, anki } from '../adapters/anki/connect.ts';
 import {
   getMedia,
   getSources,
@@ -23,8 +23,7 @@ export function deckFor(book: string | null): string {
 
 function ankiFilename(uid: string, kind: MediaRow['kind'], path: string): string {
   const ext = extname(path).slice(1) || (kind === 'image' ? 'jpg' : 'mp3');
-  const suffix =
-    kind === 'word_audio' ? 'word' : kind === 'sentence_audio' ? 'sent' : 'img';
+  const suffix = kind === 'word_audio' ? 'word' : kind === 'sentence_audio' ? 'sent' : 'img';
   return `frcards_${uid}_${suffix}.${ext}`;
 }
 

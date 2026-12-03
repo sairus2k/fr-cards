@@ -1,12 +1,7 @@
 import { cachePath, writeCache } from '../../lib/cache.ts';
 import { config } from '../../lib/config.ts';
 import { sha1 } from '../../lib/hash.ts';
-import type {
-  AudioResult,
-  SentenceAudioProvider,
-  VoiceRole,
-  WordTtsProvider,
-} from './types.ts';
+import type { AudioResult, SentenceAudioProvider, VoiceRole, WordTtsProvider } from './types.ts';
 
 const PROVIDER = 'elevenlabs';
 
