@@ -44,4 +44,22 @@ describe('db', () => {
     expect(getSources('aaa111')).toEqual(['Alter Ego A1, p.42']);
     expect(counts().reviewed).toBe(1);
   });
+
+  it('keeps the first book of a card when it is upserted again', async () => {
+    const { migrate, upsertCard, getCard } = await import('./db.js');
+    migrate();
+    const base = {
+      lemma: 'chien',
+      lemma_display: 'le chien',
+      pos: 'noun',
+      status: 'reviewed',
+    } as const;
+    upsertCard({ uid: 'bbb222', ...base });
+    expect(getCard('bbb222')?.book).toBeNull();
+    upsertCard({ uid: 'bbb222', ...base, book: 'Albert et Folio' });
+    expect(getCard('bbb222')?.book).toBe('Albert et Folio');
+    upsertCard({ uid: 'bbb222', ...base, book: 'Another book' });
+    upsertCard({ uid: 'bbb222', ...base });
+    expect(getCard('bbb222')?.book).toBe('Albert et Folio');
+  });
 });

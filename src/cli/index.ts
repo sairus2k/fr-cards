@@ -42,6 +42,7 @@ program
   .option('-t, --translation <translation>')
   .option('-n, --notes <notes>')
   .option('--source <source>')
+  .option('--book <book>', `book title; the card goes to the "<ANKI_DECK>::<book>" subdeck`)
   .action(async (opts) => {
     await addCommand(opts);
   });
@@ -50,6 +51,7 @@ program
   .command('ingest <image>')
   .description('OCR + extract candidates from a scan into pending review file.')
   .option('--source <source>', 'human-readable origin (e.g. "Alter Ego A1, p.42")')
+  .option('--book <book>', `book title; new cards go to the "<ANKI_DECK>::<book>" subdeck`)
   .action(async (image, opts) => {
     await ingestCommand(image, opts);
   });
@@ -87,7 +89,9 @@ program
 
 program
   .command('update [uid]')
-  .description('Re-send fields and media of pushed cards to Anki (all pushed cards if no uid).')
+  .description(
+    'Re-send fields and media of pushed cards to Anki and move them to their book deck (all pushed cards if no uid).',
+  )
   .action(async (uid?: string) => {
     await updateCommand(uid);
   });

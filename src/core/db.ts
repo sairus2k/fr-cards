@@ -53,21 +53,25 @@ export interface UpsertCardInput {
   sentence?: string | null;
   translation?: string | null;
   notes?: string | null;
+  book?: string | null;
   status: CardStatus;
 }
 
 export function upsertCard(input: UpsertCardInput): void {
   const db = getDb();
   const now = Date.now();
+  // book keeps its first value: the note already sits in that book's deck, and a word met
+  // again in a later book should not jump decks.
   db.prepare(
-    `INSERT INTO cards (uid, lemma, lemma_display, pos, gender, sentence, translation, notes, status, created_at, updated_at)
-     VALUES (@uid, @lemma, @lemma_display, @pos, @gender, @sentence, @translation, @notes, @status, @now, @now)
+    `INSERT INTO cards (uid, lemma, lemma_display, pos, gender, sentence, translation, notes, book, status, created_at, updated_at)
+     VALUES (@uid, @lemma, @lemma_display, @pos, @gender, @sentence, @translation, @notes, @book, @status, @now, @now)
      ON CONFLICT(uid) DO UPDATE SET
        lemma_display = excluded.lemma_display,
        gender        = excluded.gender,
        sentence      = COALESCE(excluded.sentence, cards.sentence),
        translation   = COALESCE(excluded.translation, cards.translation),
        notes         = COALESCE(excluded.notes, cards.notes),
+       book          = COALESCE(cards.book, excluded.book),
        status        = excluded.status,
        updated_at    = excluded.updated_at`,
   ).run({
@@ -79,6 +83,7 @@ export function upsertCard(input: UpsertCardInput): void {
     sentence: input.sentence ?? null,
     translation: input.translation ?? null,
     notes: input.notes ?? null,
+    book: input.book ?? null,
     status: input.status,
     now,
   });

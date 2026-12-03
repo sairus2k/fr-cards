@@ -16,6 +16,8 @@ import { config } from '../lib/config.ts';
 interface PendingFile {
   batch_id: string;
   source: string | null;
+  /** Absent in pending files written before --book existed. */
+  book?: string | null;
   image: string;
   items: PendingItem[];
 }
@@ -59,6 +61,7 @@ function acceptItem(
     sentence: norm.sentence ?? null,
     translation: norm.translation ?? null,
     notes: norm.notes ?? null,
+    book: data.book ?? null,
     status: 'reviewed',
   });
   if (data.source) addSource(uid, data.source);

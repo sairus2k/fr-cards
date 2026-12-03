@@ -3,6 +3,7 @@ import { anki, type AnkiMediaAttachment } from '../adapters/anki/connect.ts';
 import { getCard, getMedia, getSources, listByStatus, migrate } from '../core/db.ts';
 import type { CardRow, MediaRow } from '../core/schema.ts';
 import { log } from '../lib/log.ts';
+import { deckFor } from './push.ts';
 
 function ankiFilename(uid: string, kind: MediaRow['kind'], path: string): string {
   const ext = extname(path).slice(1) || (kind === 'image' ? 'jpg' : 'mp3');
@@ -46,6 +47,8 @@ async function updateOne(card: CardRow): Promise<boolean> {
     },
     { audio, picture },
   );
+  const cards = await anki.findCards(`nid:${card.anki_note_id}`);
+  await anki.changeDeck(cards, deckFor(card.book));
   return true;
 }
 

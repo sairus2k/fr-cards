@@ -35,6 +35,7 @@ export interface CardRow {
   sentence: string | null;
   translation: string | null;
   notes: string | null;
+  book: string | null;
   status: CardStatus;
   anki_note_id: number | null;
   created_at: number;

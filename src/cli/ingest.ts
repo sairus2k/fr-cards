@@ -13,6 +13,7 @@ import { config } from '../lib/config.ts';
 
 export interface IngestOptions {
   source?: string;
+  book?: string;
 }
 
 export async function ingestCommand(imagePath: string, opts: IngestOptions): Promise<void> {
@@ -43,6 +44,7 @@ export async function ingestCommand(imagePath: string, opts: IngestOptions): Pro
   const out = {
     batch_id: batchId,
     source: opts.source ?? null,
+    book: opts.book ?? null,
     image: absImage,
     items,
   };

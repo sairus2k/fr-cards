@@ -12,6 +12,7 @@ export interface AddOptions {
   translation?: string;
   notes?: string;
   source?: string;
+  book?: string;
 }
 
 export async function addCommand(opts: AddOptions): Promise<void> {
@@ -63,6 +64,7 @@ export async function addCommand(opts: AddOptions): Promise<void> {
   const translation = await ask('RU translation', opts.translation);
   const notes = await ask('Notes', opts.notes);
   const source = await ask('Source (e.g. "Alter Ego A1, p.42")', opts.source);
+  const book = await ask('Book (picks the Anki subdeck)', opts.book);
 
   const candidate = Candidate.parse({
     lemma,
@@ -86,6 +88,7 @@ export async function addCommand(opts: AddOptions): Promise<void> {
     sentence: norm.sentence ?? null,
     translation: norm.translation ?? null,
     notes: norm.notes ?? null,
+    book: book ?? null,
     status: existing?.status ?? 'reviewed',
   });
   if (source) addSource(uid, source);

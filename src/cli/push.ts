@@ -17,6 +17,10 @@ export interface PushOptions {
   noSync?: boolean;
 }
 
+export function deckFor(book: string | null): string {
+  return book ? `${config.ankiDeck}::${book}` : config.ankiDeck;
+}
+
 function ankiFilename(uid: string, kind: MediaRow['kind'], path: string): string {
   const ext = extname(path).slice(1) || (kind === 'image' ? 'jpg' : 'mp3');
   const suffix =
@@ -54,7 +58,7 @@ function buildNote(card: CardRow, media: MediaRow[], sources: string[]): AddNote
   }
 
   return {
-    deckName: config.ankiDeck,
+    deckName: deckFor(card.book),
     modelName: config.ankiVocabModel,
     fields,
     tags: ['fr-cards', `pos:${card.pos}`],
@@ -78,13 +82,15 @@ export async function pushCommand(opts: PushOptions): Promise<void> {
     console.log(`Dry run: would push ${notes.length} notes.`);
     for (const n of notes) {
       console.log(
-        `  - ${n.fields.Lemma}  audio=${n.audio?.length ?? 0} pic=${n.picture?.length ?? 0}`,
+        `  - ${n.fields.Lemma}  deck=${n.deckName} audio=${n.audio?.length ?? 0} pic=${n.picture?.length ?? 0}`,
       );
     }
     return;
   }
 
   await anki.ping();
+  // AnkiConnect rejects notes whose deck does not exist yet; createDeck is a no-op for existing ones.
+  for (const deck of new Set(notes.map((n) => n.deckName))) await anki.createDeck(deck);
   const can = await anki.canAddNotes(notes);
   const acceptable = notes.filter((_, i) => can[i]);
   const acceptableCards = cards.filter((_, i) => can[i]);

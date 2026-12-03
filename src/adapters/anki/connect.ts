@@ -116,6 +116,15 @@ export const anki = {
     return invoke<number[]>('findNotes', { query });
   },
 
+  async findCards(query: string): Promise<number[]> {
+    return invoke<number[]>('findCards', { query });
+  },
+
+  /** Moves cards (not notes) to a deck, creating it if missing; scheduling is kept. */
+  async changeDeck(cards: number[], deck: string): Promise<null> {
+    return invoke<null>('changeDeck', { cards, deck });
+  },
+
   async storeMediaFile(filename: string, path: string): Promise<string> {
     return invoke<string>('storeMediaFile', { filename, path });
   },

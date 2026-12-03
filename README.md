@@ -17,7 +17,8 @@ pnpm dev enrich        # adds audio (and images if REPLICATE_API_TOKEN set)
 pnpm dev push          # uploads to Anki and triggers AnkiWeb sync
 
 # OCR flow (requires `claude` CLI in PATH):
-pnpm dev ingest scans/page-42.jpg --source "Alter Ego A1, p.42"
+# --book puts the new cards into the "Français::Vocabulaire::Alter Ego A1" subdeck
+pnpm dev ingest scans/page-42.jpg --book "Alter Ego A1" --source "Alter Ego A1, p.42"
 pnpm dev review        # picks up the most recent batch
 pnpm dev enrich
 pnpm dev push

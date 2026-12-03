@@ -48,11 +48,13 @@ describe('review --accept-all', () => {
       pos: 'noun',
       gender: 'm',
       translation: 'кот',
+      book: 'Earlier book',
       status: 'pushed',
     });
 
     const batchId = 'BATCH1';
     const source = 'Test book, ch. 1';
+    const book = 'Test book';
     db.createBatch(batchId, '/tmp/page.txt');
     const items = [
       { c: candidate('chien', 'le chien', 'собака'), decision: null, duplicate: false },
@@ -67,7 +69,7 @@ describe('review --accept-all', () => {
     const file = join(config.pendingDir, `${batchId}.json`);
     writeFileSync(
       file,
-      JSON.stringify({ batch_id: batchId, source, image: '/tmp/page.txt', items }),
+      JSON.stringify({ batch_id: batchId, source, book, image: '/tmp/page.txt', items }),
     );
 
     await reviewCommand(batchId, { acceptAll: true });
@@ -76,10 +78,12 @@ describe('review --accept-all', () => {
     expect(chien?.status).toBe('reviewed');
     expect(chien?.translation).toBe('собака');
     expect(db.getSources(chien!.uid)).toEqual([source]);
+    expect(chien?.book).toBe(book);
 
     const chat = db.getCard(chatUid);
     expect(chat?.status).toBe('pushed');
     expect(chat?.translation).toBe('кот');
+    expect(chat?.book).toBe('Earlier book');
     expect(db.getSources(chatUid)).toEqual([source]);
 
     expect(db.findCardByLemmaPos('loup', 'noun')).toBeUndefined();
