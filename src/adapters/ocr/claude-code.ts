@@ -52,8 +52,14 @@ export const claudeCodeOcr: OcrProvider = {
       ],
       { reject: false, timeout: 5 * 60_000 },
     );
-    if (result.exitCode !== 0) {
-      throw new Error(`claude exited with ${result.exitCode}: ${result.stderr}`);
+    if (result.failed) {
+      // Not result.shortMessage: it echoes the whole prompt from the command line.
+      const reason = result.timedOut
+        ? 'timed out'
+        : result.exitCode === undefined
+          ? `could not be started (${config.claudeBin}: ${result.code}); check CLAUDE_BIN`
+          : `exited with ${result.exitCode}`;
+      throw new Error(`claude ${reason}: ${result.stderr}`);
     }
     const json = extractJsonArray(result.stdout);
     const parsed = CandidateList.parse(JSON.parse(json));
