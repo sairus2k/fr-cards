@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img">
+  <title>Тренер французского</title>
+  <defs><clipPath id="card"><rect x="136" y="146" width="240" height="220" rx="24"/></clipPath></defs>
+  <rect width="512" height="512" fill="#1f3a8a"/>
+  <g clip-path="url(#card)">
+    <rect x="136" y="146" width="80" height="220" fill="#3b82f6"/>
+    <rect x="216" y="146" width="80" height="220" fill="#ffffff"/>
+    <rect x="296" y="146" width="80" height="220" fill="#ef4444"/>
+  </g>
+</svg>

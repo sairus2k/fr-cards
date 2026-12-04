@@ -15,3 +15,5 @@ scans/
 
 # Backlog.md (local-only task tracking)
 .backlog/
+test-results/
+playwright-report/

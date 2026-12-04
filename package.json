@@ -9,30 +9,47 @@
     "fr-cards": "./dist/cli/index.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && vite build --config web/vite.config.ts",
     "dev": "node --env-file=.env src/cli/index.ts",
+    "dev:app": "pnpm run \"/^dev:app:/\"",
+    "dev:app:server": "node --watch src/server/index.ts",
+    "dev:app:web": "vite --config web/vite.config.ts",
     "start": "node dist/cli/index.js",
+    "start:server": "node dist/server/index.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "biome check src",
-    "format": "biome format --write src",
-    "typecheck": "tsc --noEmit"
+    "test:e2e": "vite build --config web/vite.config.ts && playwright test",
+    "lint": "biome check src web",
+    "format": "biome format --write src web",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
     "@inquirer/prompts": "^8.8.1",
     "better-sqlite3": "^13.0.3",
     "commander": "^15.1.0",
     "execa": "^10.2.1",
+    "hono": "^4.13.23",
+    "jose": "^6.2.19",
     "pino": "^10.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.3",
     "sharp": "^0.35.6",
     "ulid": "^3.0.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
+    "@playwright/test": "^1.65.2",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   },
   "engines": {

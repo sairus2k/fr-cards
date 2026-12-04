@@ -1,0 +1,33 @@
+import { Navigate, NavLink, Route, Routes } from 'react-router';
+import { Materials } from './screens/Materials.tsx';
+import { Topics } from './screens/Topics.tsx';
+import { Words } from './screens/Words.tsx';
+
+const TABS = [
+  { to: '/topics', label: 'Темы' },
+  { to: '/materials', label: 'Материалы' },
+  { to: '/words', label: 'Слова' },
+];
+
+export function App() {
+  return (
+    <div className="app">
+      <main className="screen">
+        <Routes>
+          <Route path="/" element={<Navigate to="/topics" replace />} />
+          <Route path="/topics" element={<Topics />} />
+          <Route path="/materials" element={<Materials />} />
+          <Route path="/words" element={<Words />} />
+          <Route path="*" element={<Navigate to="/topics" replace />} />
+        </Routes>
+      </main>
+      <nav className="tabbar" aria-label="Разделы">
+        {TABS.map((tab) => (
+          <NavLink key={tab.to} to={tab.to} className="tab">
+            {tab.label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  );
+}
