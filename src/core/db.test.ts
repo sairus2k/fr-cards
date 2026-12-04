@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -61,5 +61,45 @@ describe('db', () => {
     upsertCard({ uid: 'bbb222', ...base, book: 'Another book' });
     upsertCard({ uid: 'bbb222', ...base });
     expect(getCard('bbb222')?.book).toBe('Albert et Folio');
+  });
+
+  it('stores media paths relative to the data directory and resolves them back', async () => {
+    const { migrate, upsertCard, recordMedia, getMedia } = await import('./db.js');
+    const { resolveMediaPath } = await import('../lib/cache.js');
+    const { config } = await import('../lib/config.js');
+    migrate();
+    upsertCard({
+      uid: 'ccc333',
+      lemma: 'pain',
+      lemma_display: 'le pain',
+      pos: 'noun',
+      status: 'reviewed',
+    });
+    const abs = join(config.mediaDir, 'images', 'abc.jpg');
+    recordMedia({ card_uid: 'ccc333', kind: 'image', hash: 'abc', path: abs, provider: 'flux' });
+    const [row] = getMedia('ccc333');
+    expect(row?.path).toBe(join('media', 'images', 'abc.jpg'));
+    expect(resolveMediaPath(row?.path ?? '')).toBe(abs);
+  });
+
+  it('migration 005 rewrites absolute paths from another machine', async () => {
+    const { migrate, upsertCard, getDb, getMedia } = await import('./db.js');
+    migrate();
+    upsertCard({
+      uid: 'ddd444',
+      lemma: 'eau',
+      lemma_display: "l'eau",
+      pos: 'noun',
+      status: 'reviewed',
+    });
+    const insert = getDb().prepare(
+      "INSERT INTO media (card_uid, kind, hash, path, provider, created_at) VALUES ('ddd444', ?, 'h', ?, 'p', 0)",
+    );
+    insert.run('image', '/Users/admin/Projects/fr-cards/data/media/images/h.jpg');
+    insert.run('word_audio', 'media/audio/words/h.mp3');
+    getDb().exec(readFileSync(join(prevCwd, 'migrations', '005_media_relative_paths.sql'), 'utf8'));
+    const byKind = Object.fromEntries(getMedia('ddd444').map((m) => [m.kind, m.path]));
+    expect(byKind.image).toBe('media/images/h.jpg');
+    expect(byKind.word_audio).toBe('media/audio/words/h.mp3');
   });
 });

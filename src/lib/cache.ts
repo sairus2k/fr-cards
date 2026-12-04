@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import { config } from './config.ts';
 import { sha1 } from './hash.ts';
 
@@ -27,4 +27,14 @@ export function cachePath(category: MediaCategory, hashInput: string, ext?: stri
 export function writeCache(path: string, data: Buffer | Uint8Array): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, data);
+}
+
+// media.path is stored relative to dataDir so the database stays valid when the data
+// directory moves (e.g. into the container at /app/data).
+export function toMediaPath(absolutePath: string): string {
+  return relative(config.dataDir, absolutePath);
+}
+
+export function resolveMediaPath(storedPath: string): string {
+  return resolve(config.dataDir, storedPath);
 }

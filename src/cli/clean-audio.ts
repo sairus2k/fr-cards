@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, unlinkSync } from 'node:fs';
 import { getDb, migrate } from '../core/db.ts';
 import { cleanForvoAudio } from '../lib/audio-cleanup.ts';
-import { writeCache } from '../lib/cache.ts';
+import { resolveMediaPath, writeCache } from '../lib/cache.ts';
 
 interface ForvoMediaRow {
   card_uid: string;
@@ -28,7 +28,7 @@ export async function cleanAudioCommand(opts: { force?: boolean }): Promise<void
   // the zero-length sidecar so it doesn't clutter the cache.
   let migratedSidecars = 0;
   for (const row of rows) {
-    const marker = `${row.path}.cleaned`;
+    const marker = `${resolveMediaPath(row.path)}.cleaned`;
     if (existsSync(marker)) {
       if (row.cleaned_at == null) markCleaned.run(Date.now(), row.card_uid);
       unlinkSync(marker);
@@ -55,7 +55,8 @@ export async function cleanAudioCommand(opts: { force?: boolean }): Promise<void
   let failed = 0;
 
   for (const row of rows) {
-    if (!existsSync(row.path)) {
+    const file = resolveMediaPath(row.path);
+    if (!existsSync(file)) {
       missing++;
       continue;
     }
@@ -64,15 +65,15 @@ export async function cleanAudioCommand(opts: { force?: boolean }): Promise<void
       continue;
     }
     try {
-      const input = readFileSync(row.path);
+      const input = readFileSync(file);
       const cleaned = await cleanForvoAudio(input);
-      writeCache(row.path, cleaned);
+      writeCache(file, cleaned);
       markCleaned.run(Date.now(), row.card_uid);
       processed++;
-      console.log(`cleaned ${row.path}`);
+      console.log(`cleaned ${file}`);
     } catch (err) {
       failed++;
-      console.error(`failed ${row.path}: ${(err as Error).message}`);
+      console.error(`failed ${file}: ${(err as Error).message}`);
     }
   }
 

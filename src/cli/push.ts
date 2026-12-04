@@ -9,6 +9,7 @@ import {
   setStatus,
 } from '../core/db.ts';
 import type { CardRow, MediaRow } from '../core/schema.ts';
+import { resolveMediaPath } from '../lib/cache.ts';
 import { config } from '../lib/config.ts';
 import { log } from '../lib/log.ts';
 
@@ -48,11 +49,11 @@ function buildNote(card: CardRow, media: MediaRow[], sources: string[]): AddNote
   for (const m of media) {
     const fname = ankiFilename(card.uid, m.kind, m.path);
     if (m.kind === 'word_audio') {
-      audio.push({ path: m.path, filename: fname, fields: ['LemmaAudio'] });
+      audio.push({ path: resolveMediaPath(m.path), filename: fname, fields: ['LemmaAudio'] });
     } else if (m.kind === 'sentence_audio') {
-      audio.push({ path: m.path, filename: fname, fields: ['SentenceAudio'] });
+      audio.push({ path: resolveMediaPath(m.path), filename: fname, fields: ['SentenceAudio'] });
     } else if (m.kind === 'image') {
-      picture.push({ path: m.path, filename: fname, fields: ['Image'] });
+      picture.push({ path: resolveMediaPath(m.path), filename: fname, fields: ['Image'] });
     }
   }
 

@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import Database from 'better-sqlite3';
+import { toMediaPath } from '../lib/cache.ts';
 import { config } from '../lib/config.ts';
 import type { CardRow, CardStatus, MediaKind, MediaRow, PartOfSpeech } from './schema.ts';
 
@@ -141,7 +142,7 @@ export function recordMedia(row: Omit<MediaRow, 'created_at'>): void {
        ON CONFLICT(card_uid, kind) DO UPDATE SET
          hash = excluded.hash, path = excluded.path, provider = excluded.provider`,
     )
-    .run(row.card_uid, row.kind, row.hash, row.path, row.provider, Date.now());
+    .run(row.card_uid, row.kind, row.hash, toMediaPath(row.path), row.provider, Date.now());
 }
 
 export function getMedia(uid: string): MediaRow[] {
