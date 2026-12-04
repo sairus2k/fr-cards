@@ -25,7 +25,9 @@ export function Materials() {
       <ul className="list">
         {materials?.map((m) => (
           <li key={m.id}>
-            <strong>{m.source}</strong>
+            <Link to={`/materials/${m.id}`}>
+              <strong>{m.source}</strong>
+            </Link>
             <div className="muted">
               {m.status === 'draft'
                 ? 'Не обработан'

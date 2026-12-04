@@ -94,3 +94,38 @@ test('pasted text is submitted with the checked options only', async ({ page }) 
     options: { cards: true, test: false, grammar: true },
   });
 });
+
+const processed = {
+  ...material,
+  id: 'm2',
+  status: 'processed',
+  new_words: 14,
+  existing_words: 9,
+  pending_cards: 12,
+  created_at: Date.now(),
+  pages: [
+    { n: 1, status: 'recognized', text: 'x', error: null },
+    { n: 2, status: 'recognized', text: 'y', error: null },
+  ],
+};
+
+test('the materials list opens a material with its pending work', async ({ page }) => {
+  await page.route('**/api/materials', (r) => r.fulfill({ json: [processed] }));
+  await page.route('**/api/materials/m2', (r) => r.fulfill({ json: processed }));
+
+  await page.goto('/materials');
+  await page.getByRole('link', { name: /Édito A1 · Unité 4/ }).click();
+
+  await expect(page.getByRole('heading', { name: 'Édito A1 · Unité 4, p. 58–59' })).toBeVisible();
+  await expect(page.getByText('Фото ·')).toBeVisible();
+  await expect(page.getByText('стр. 2 распознана')).toBeVisible();
+  await expect(page.getByText('14 новых слов · 9 уже в базе, дублей нет')).toBeVisible();
+  await expect(page.getByText('12 слов ждут ревью')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Карточки Anki' })).toHaveAttribute('href', '/words');
+  await expect(page.getByText('Тест на понимание')).toBeVisible();
+  // The grammar option was not chosen, so its action is not offered.
+  await expect(page.getByRole('link', { name: 'Грамматика' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Добавить' }).click();
+  await expect(page).toHaveURL(/\/materials\/new$/);
+});

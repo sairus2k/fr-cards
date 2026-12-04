@@ -12,6 +12,8 @@ export interface Material {
   status: 'draft' | 'processed';
   new_words: number | null;
   existing_words: number | null;
+  pending_cards: number;
+  created_at: number;
   options: { cards: boolean; test: boolean; grammar: boolean };
   pages: Page[];
 }

@@ -118,6 +118,8 @@ describe('materials API', () => {
     });
     const fetched = await json(await app.request(`/api/materials/${created.body.id}`));
     expect(fetched.body.status).toBe('processed');
+    expect(fetched.body.pending_cards).toBe(2);
+    expect(created.body.pending_cards).toBe(0);
   });
 
   it('does not extract words when the cards option is off', async () => {

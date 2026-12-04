@@ -32,6 +32,8 @@ export interface Material {
   status: 'draft' | 'processed';
   new_words: number | null;
   existing_words: number | null;
+  /** New and already-known words of this material that still wait for a review decision. */
+  pending_cards: number;
   created_at: number;
   processed_at: number | null;
   pages: MaterialPage[];
@@ -85,6 +87,11 @@ function toMaterial(row: MaterialRow): Material {
   const pages = getDb()
     .prepare('SELECT n, status, text, error FROM material_pages WHERE material_id = ? ORDER BY n')
     .all(row.id) as MaterialPage[];
+  const { pending } = getDb()
+    .prepare(
+      'SELECT COUNT(*) AS pending FROM material_cards WHERE material_id = ? AND decision IS NULL',
+    )
+    .get(row.id) as { pending: number };
   return {
     id: row.id,
     kind: row.kind,
@@ -100,6 +107,7 @@ function toMaterial(row: MaterialRow): Material {
     status: row.status,
     new_words: row.new_words,
     existing_words: row.existing_words,
+    pending_cards: pending,
     created_at: row.created_at,
     processed_at: row.processed_at,
     pages,

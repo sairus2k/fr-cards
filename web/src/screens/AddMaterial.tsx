@@ -92,8 +92,8 @@ export function AddMaterial() {
             {done.new_words} новых слов · {done.existing_words} уже в базе, дублей нет
           </p>
         )}
-        <Link to="/materials" className="button">
-          К материалам
+        <Link to={`/materials/${done.id}`} className="button">
+          Открыть материал
         </Link>
       </>
     );

@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { api, type Material as MaterialView } from '../api.ts';
+import { plural } from '../plural.ts';
+
+const KIND = { text: 'Текст', photo: 'Фото' };
+const PAGE_STATUS = { recognized: 'распознана', failed: 'не распознана' };
+
+export function Material() {
+  const { id } = useParams();
+  const [material, setMaterial] = useState<MaterialView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<MaterialView>(`/materials/${id}`)
+      .then(setMaterial)
+      .catch((err: Error) => setError(err.message));
+  }, [id]);
+
+  const processed = material?.status === 'processed';
+
+  return (
+    <>
+      <Link to="/materials">← Материалы</Link>
+      {error && <p role="alert">{error}</p>}
+      {material && (
+        <>
+          <h1>{material.source}</h1>
+          <p className="muted">
+            {KIND[material.kind]} · {new Date(material.created_at).toLocaleDateString('ru-RU')}
+          </p>
+          {material.pages.length > 0 && (
+            <ul className="list">
+              {material.pages.map((p) => (
+                <li key={p.n}>
+                  стр. {p.n} {PAGE_STATUS[p.status]}
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link to="/materials/new" className="button">
+            Добавить
+          </Link>
+
+          {!processed && <p className="muted">Не обработан</p>}
+          {material.new_words !== null && (
+            <p>
+              {material.new_words} новых слов · {material.existing_words} уже в базе, дублей нет
+            </p>
+          )}
+
+          {processed && (
+            <>
+              <h2>Что сделать с материалом</h2>
+              <ul className="list">
+                {material.options.cards && (
+                  <li>
+                    <Link to="/words">Карточки Anki</Link>
+                    <div className="muted">
+                      {material.pending_cards}{' '}
+                      {plural(material.pending_cards, 'слово ждёт', 'слова ждут', 'слов ждут')}{' '}
+                      ревью
+                    </div>
+                  </li>
+                )}
+                {material.options.test && (
+                  <li>
+                    <strong>Тест на понимание</strong>
+                    <div className="muted">по запросу</div>
+                  </li>
+                )}
+                {material.options.grammar && (
+                  <li>
+                    <Link to="/topics">Грамматика</Link>
+                  </li>
+                )}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+}
