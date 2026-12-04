@@ -31,7 +31,7 @@
     "@biomejs/biome": "^2.6.9",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.7",
-    "typescript": "^5.7.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
   "engines": {
