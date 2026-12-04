@@ -25,6 +25,15 @@ Rules:
 - Deduplicate within the page; output each lemma at most once.
 - Return ONLY the JSON array. No prose, no fences.`;
 
+// Same item schema and rules as PROMPT, applied to text instead of an image.
+const PROMPT_TEXT = PROMPT.replace(
+  'You will be given a path to an image of a French textbook page.\nRead the image,',
+  'You will be given French text from a textbook or another source.\nRead the text,',
+);
+
+const READ_PROMPT = `You will be given a path to a photo or PDF of a French textbook page.
+Transcribe all the French text on it, in reading order. Return ONLY the transcribed text. No prose, no fences.`;
+
 function extractJsonArray(stdout: string): string {
   const trimmed = stdout.trim();
   if (trimmed.startsWith('[')) return trimmed;
@@ -35,27 +44,37 @@ function extractJsonArray(stdout: string): string {
   throw new Error('Could not locate JSON array in claude output');
 }
 
+async function runClaude(prompt: string): Promise<string> {
+  const result = await execa(
+    config.claudeBin,
+    ['-p', prompt, '--output-format', 'text', '--allowedTools', 'Read'],
+    { reject: false, timeout: 5 * 60_000 },
+  );
+  if (result.failed) {
+    // Not result.shortMessage: it echoes the whole prompt from the command line.
+    const reason = result.timedOut
+      ? 'timed out'
+      : result.exitCode === undefined
+        ? `could not be started (${config.claudeBin}: ${result.code}); check CLAUDE_BIN`
+        : `exited with ${result.exitCode}`;
+    throw new Error(`claude ${reason}: ${result.stderr}`);
+  }
+  return result.stdout;
+}
+
 export const claudeCodeOcr: OcrProvider = {
   id: 'claude_code',
   async extract(imagePath: string): Promise<Candidate[]> {
-    const absImage = resolve(imagePath);
-    const fullPrompt = `${PROMPT}\n\nImage path: ${absImage}\n`;
-    const result = await execa(
-      config.claudeBin,
-      ['-p', fullPrompt, '--output-format', 'text', '--allowedTools', 'Read'],
-      { reject: false, timeout: 5 * 60_000 },
-    );
-    if (result.failed) {
-      // Not result.shortMessage: it echoes the whole prompt from the command line.
-      const reason = result.timedOut
-        ? 'timed out'
-        : result.exitCode === undefined
-          ? `could not be started (${config.claudeBin}: ${result.code}); check CLAUDE_BIN`
-          : `exited with ${result.exitCode}`;
-      throw new Error(`claude ${reason}: ${result.stderr}`);
-    }
-    const json = extractJsonArray(result.stdout);
-    const parsed = CandidateList.parse(JSON.parse(json));
-    return parsed;
+    const stdout = await runClaude(`${PROMPT}\n\nImage path: ${resolve(imagePath)}\n`);
+    return CandidateList.parse(JSON.parse(extractJsonArray(stdout)));
+  },
+  async readText(filePath: string): Promise<string> {
+    const text = (await runClaude(`${READ_PROMPT}\n\nFile path: ${resolve(filePath)}\n`)).trim();
+    if (!text) throw new Error('No text recognized');
+    return text;
+  },
+  async extractFromText(text: string): Promise<Candidate[]> {
+    const stdout = await runClaude(`${PROMPT_TEXT}\n\nText:\n${text}\n`);
+    return CandidateList.parse(JSON.parse(extractJsonArray(stdout)));
   },
 };

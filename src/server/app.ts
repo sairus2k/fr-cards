@@ -1,15 +1,20 @@
 import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
+import { claudeCodeOcr } from '../adapters/ocr/claude-code.ts';
+import type { OcrProvider } from '../adapters/ocr/types.ts';
 import { getDb } from '../core/db.ts';
+import { materialsRoutes } from './materials.ts';
 
 export interface AppOptions {
   /** Directory with the built PWA; omitted in development, where Vite serves it. */
   webRoot?: string;
+  /** Recognizes photos and extracts words; replaced in tests. */
+  ocr?: OcrProvider;
 }
 
 // No authentication in the app: access is restricted in front of it, at the proxy and network.
-export function createApp({ webRoot }: AppOptions = {}): Hono {
+export function createApp({ webRoot, ocr = claudeCodeOcr }: AppOptions = {}): Hono {
   const app = new Hono();
 
   app.get('/api/health', (c) => {
@@ -22,6 +27,8 @@ export function createApp({ webRoot }: AppOptions = {}): Hono {
       return c.json({ status: 'error' }, 503);
     }
   });
+
+  app.route('/api/materials', materialsRoutes(ocr));
 
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
 

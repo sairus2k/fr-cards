@@ -1,0 +1,256 @@
+import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { OcrProvider } from '../adapters/ocr/types.ts';
+import type { Candidate } from '../core/schema.ts';
+
+let tempDir: string;
+let prevCwd: string;
+
+beforeAll(() => {
+  prevCwd = process.cwd();
+  tempDir = realpathSync(mkdtempSync(join(tmpdir(), 'fr-cards-materials-')));
+  cpSync(join(prevCwd, 'migrations'), join(tempDir, 'migrations'), { recursive: true });
+  process.chdir(tempDir);
+});
+
+afterAll(() => {
+  process.chdir(prevCwd);
+  rmSync(tempDir, { recursive: true, force: true });
+});
+
+const word = (lemma: string, over: Partial<Candidate> = {}): Candidate => ({
+  lemma,
+  lemma_display: lemma,
+  pos: 'noun',
+  ...over,
+});
+
+interface FakeOcr extends OcrProvider {
+  failPages: Set<string>;
+  words: Candidate[];
+  extractedTexts: string[];
+}
+
+function fakeOcr(): FakeOcr {
+  const ocr: FakeOcr = {
+    id: 'fake',
+    failPages: new Set(),
+    words: [],
+    extractedTexts: [],
+    async extract() {
+      throw new Error('not used');
+    },
+    async readText(path) {
+      const name = path.split('/').pop() ?? '';
+      if (ocr.failPages.has(name)) throw new Error('recognition failed');
+      return `text of ${name}`;
+    },
+    async extractFromText(text) {
+      ocr.extractedTexts.push(text);
+      return ocr.words;
+    },
+  };
+  return ocr;
+}
+
+async function setup(ocr: OcrProvider = fakeOcr()) {
+  const db = await import('../core/db.ts');
+  db.migrate();
+  const { createApp } = await import('./app.ts');
+  const app = createApp({ ocr });
+  // Untyped on purpose: tests assert on the shape of whatever the API returned.
+  // biome-ignore lint/suspicious/noExplicitAny: see above
+  const json = async (res: Response) => ({ status: res.status, body: (await res.json()) as any });
+  const post = (path: string, body: unknown) =>
+    app.request(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const upload = (id: string, name: string) => {
+    const form = new FormData();
+    form.set('file', new File([new Uint8Array([1, 2, 3])], name, { type: 'image/jpeg' }));
+    return app.request(`/api/materials/${id}/pages`, { method: 'POST', body: form });
+  };
+  return { db, app, json, post, upload };
+}
+
+const ALL = { cards: true, test: true, grammar: false };
+
+describe('materials API', () => {
+  it('stores a pasted text with its source, book unit and options, and extracts only checked work', async () => {
+    const ocr = fakeOcr();
+    ocr.words = [word('boulangerie', { gender: 'f' }), word('rue', { gender: 'f' })];
+    const { json, post, app } = await setup(ocr);
+
+    const created = await json(
+      await post('/api/materials', {
+        kind: 'text',
+        source: 'Édito A1 · Unité 4, p. 58–59',
+        text: '  Je vais à la boulangerie.  ',
+        options: ALL,
+      }),
+    );
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      kind: 'text',
+      book: 'Édito A1',
+      book_unit: 'Unité 4',
+      text: 'Je vais à la boulangerie.',
+      options: ALL,
+      status: 'draft',
+    });
+
+    const done = await json(await post(`/api/materials/${created.body.id}/process`, {}));
+    expect(done.body).toMatchObject({ status: 'processed', new_words: 2, existing_words: 0 });
+    expect(ocr.extractedTexts).toEqual(['Je vais à la boulangerie.']);
+
+    const { getCard } = await import('../core/db.ts');
+    const { buildUid } = await import('../core/card.ts');
+    expect(getCard(buildUid('boulangerie', 'noun'))).toMatchObject({
+      status: 'pending',
+      book: 'Édito A1',
+    });
+    const fetched = await json(await app.request(`/api/materials/${created.body.id}`));
+    expect(fetched.body.status).toBe('processed');
+  });
+
+  it('does not extract words when the cards option is off', async () => {
+    const ocr = fakeOcr();
+    const { json, post } = await setup(ocr);
+    const m = await json(
+      await post('/api/materials', {
+        kind: 'text',
+        source: 'Blog',
+        text: 'Bonjour',
+        options: { cards: false, test: true, grammar: true },
+      }),
+    );
+    const done = await json(await post(`/api/materials/${m.body.id}/process`, {}));
+    expect(ocr.extractedTexts).toEqual([]);
+    expect(done.body).toMatchObject({
+      status: 'processed',
+      new_words: null,
+      options: { cards: false, test: true, grammar: true },
+    });
+  });
+
+  it('adds the source to a word already in the database without a second card', async () => {
+    const ocr = fakeOcr();
+    ocr.words = [word('chat'), word('chien')];
+    const { json, post, db } = await setup(ocr);
+    const { buildUid } = await import('../core/card.ts');
+    db.upsertCard({
+      uid: buildUid('chat', 'noun'),
+      lemma: 'chat',
+      lemma_display: 'le chat',
+      pos: 'noun',
+      book: 'Old book',
+      status: 'pushed',
+    });
+    db.addSource(buildUid('chat', 'noun'), 'Old book');
+
+    const m = await json(
+      await post('/api/materials', {
+        kind: 'text',
+        source: 'Édito A1 · Unité 2',
+        text: 'Le chat et le chien.',
+        options: ALL,
+      }),
+    );
+    const done = await json(await post(`/api/materials/${m.body.id}/process`, {}));
+
+    expect(done.body).toMatchObject({ new_words: 1, existing_words: 1 });
+    const count = db.getDb().prepare("SELECT count(*) AS n FROM cards WHERE lemma = 'chat'").get();
+    expect(count).toEqual({ n: 1 });
+    expect(db.getSources(buildUid('chat', 'noun')).sort()).toEqual([
+      'Old book',
+      'Édito A1 · Unité 2',
+    ]);
+    // The existing card keeps its status and deck.
+    expect(db.getCard(buildUid('chat', 'noun'))).toMatchObject({
+      status: 'pushed',
+      book: 'Old book',
+    });
+  });
+
+  it('collects several pages, shows a failed page and retries only that page', async () => {
+    const ocr = fakeOcr();
+    ocr.failPages.add('2.jpg');
+    ocr.words = [word('traverser', { pos: 'verb' })];
+    const { json, post, upload, app } = await setup(ocr);
+    const m = await json(
+      await post('/api/materials', {
+        kind: 'photo',
+        source: 'Édito A1 · Unité 4, p. 58–59',
+        options: ALL,
+      }),
+    );
+    const id = m.body.id;
+
+    expect((await json(await upload(id, 'a.jpg'))).body).toMatchObject({
+      n: 1,
+      status: 'recognized',
+    });
+    const failed = await json(await upload(id, 'b.JPG'));
+    expect(failed.body).toMatchObject({
+      n: 2,
+      status: 'failed',
+      error: 'recognition failed',
+    });
+    expect((await json(await upload(id, 'c.pdf'))).body).toMatchObject({ n: 3 });
+
+    const blocked = await json(await post(`/api/materials/${id}/process`, {}));
+    expect(blocked.status).toBe(409);
+
+    ocr.failPages.clear();
+    const readCalls: string[] = [];
+    const original = ocr.readText;
+    ocr.readText = (p) => {
+      readCalls.push(p.split('/').pop() ?? '');
+      return original(p);
+    };
+    const retried = await json(await post(`/api/materials/${id}/pages/2/retry`, {}));
+    expect(retried.body).toMatchObject({ n: 2, status: 'recognized', text: 'text of 2.jpg' });
+    expect(readCalls).toEqual(['2.jpg']);
+
+    const done = await json(await post(`/api/materials/${id}/process`, {}));
+    expect(done.body).toMatchObject({ status: 'processed', new_words: 1 });
+    expect(done.body.text).toBe('text of 1.jpg\n\ntext of 2.jpg\n\ntext of 3.pdf');
+    expect(done.body.pages.map((p: { n: number; status: string }) => [p.n, p.status])).toEqual([
+      [1, 'recognized'],
+      [2, 'recognized'],
+      [3, 'recognized'],
+    ]);
+    expect(existsSync(join(tempDir, 'data/media/materials', id, '1.jpg'))).toBe(true);
+    expect((await json(await app.request('/api/materials'))).body.length).toBeGreaterThan(0);
+  });
+
+  it('rejects unsupported files and invalid input', async () => {
+    const { json, post, upload } = await setup();
+    const m = await json(
+      await post('/api/materials', { kind: 'photo', source: 'Book', options: ALL }),
+    );
+    expect((await json(await upload(m.body.id, 'notes.txt'))).status).toBe(422);
+    expect(
+      (await json(await post('/api/materials', { kind: 'text', source: 'x', options: ALL })))
+        .status,
+    ).toBe(422);
+    expect((await json(await post('/api/materials/nope/process', {}))).status).toBe(404);
+  });
+
+  it('prefills the source from the latest material', async () => {
+    const { json, post, app } = await setup();
+    await post('/api/materials', {
+      kind: 'text',
+      source: 'Édito A1 · Unité 9',
+      text: 'Salut',
+      options: ALL,
+    });
+    expect((await json(await app.request('/api/materials/defaults'))).body).toEqual({
+      source: 'Édito A1 · Unité 9',
+    });
+  });
+});

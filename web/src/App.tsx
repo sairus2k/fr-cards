@@ -1,4 +1,5 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router';
+import { AddMaterial } from './screens/AddMaterial.tsx';
 import { Materials } from './screens/Materials.tsx';
 import { Topics } from './screens/Topics.tsx';
 import { Words } from './screens/Words.tsx';
@@ -17,6 +18,7 @@ export function App() {
           <Route path="/" element={<Navigate to="/topics" replace />} />
           <Route path="/topics" element={<Topics />} />
           <Route path="/materials" element={<Materials />} />
+          <Route path="/materials/new" element={<AddMaterial />} />
           <Route path="/words" element={<Words />} />
           <Route path="*" element={<Navigate to="/topics" replace />} />
         </Routes>

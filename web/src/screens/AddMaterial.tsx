@@ -1,0 +1,211 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { api, type Material, type Page, postJson } from '../api.ts';
+
+type Mode = 'text' | 'photo';
+
+const PAGE_LABEL: Record<Page['status'], string> = {
+  recognized: 'распознана',
+  failed: 'не распознана',
+};
+
+function pageWord(count: number): string {
+  const last = count % 10;
+  if (count % 100 >= 11 && count % 100 <= 14) return 'страниц';
+  if (last === 1) return 'страницу';
+  if (last >= 2 && last <= 4) return 'страницы';
+  return 'страниц';
+}
+
+export function AddMaterial() {
+  const [mode, setMode] = useState<Mode>('text');
+  const [source, setSource] = useState('');
+  const [text, setText] = useState('');
+  const [options, setOptions] = useState({ cards: true, test: true, grammar: false });
+  const [material, setMaterial] = useState<Material | null>(null);
+  const [pages, setPages] = useState<Page[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<Material | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    api<{ source: string }>('/materials/defaults')
+      .then((d) => setSource((current) => current || d.source))
+      .catch(() => {});
+  }, []);
+
+  // The material is created with the first page, so the source and options are fixed by then.
+  async function ensureMaterial(): Promise<Material> {
+    if (material) return material;
+    const created = await postJson<Material>('/materials', { kind: 'photo', source, options });
+    setMaterial(created);
+    return created;
+  }
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // An array: the input's FileList is emptied when the input is reset after the pick.
+  const addFiles = (files: File[]) =>
+    run(async () => {
+      const m = await ensureMaterial();
+      for (const file of files) {
+        const form = new FormData();
+        form.set('file', file);
+        const page = await api<Page>(`/materials/${m.id}/pages`, { method: 'POST', body: form });
+        setPages((prev) => [...prev, page]);
+      }
+    });
+
+  const retry = (n: number) =>
+    run(async () => {
+      const page = await postJson<Page>(`/materials/${material?.id}/pages/${n}/retry`);
+      setPages((prev) => prev.map((p) => (p.n === n ? page : p)));
+    });
+
+  const submit = () =>
+    run(async () => {
+      const m =
+        mode === 'text'
+          ? await postJson<Material>('/materials', { kind: 'text', source, text, options })
+          : await ensureMaterial();
+      setDone(await postJson<Material>(`/materials/${m.id}/process`));
+    });
+
+  if (done) {
+    return (
+      <>
+        <h1>Материал обработан</h1>
+        <p>{done.source}</p>
+        {done.new_words !== null && (
+          <p>
+            {done.new_words} новых слов · {done.existing_words} уже в базе, дублей нет
+          </p>
+        )}
+        <Link to="/materials" className="button">
+          К материалам
+        </Link>
+      </>
+    );
+  }
+
+  const ready = mode === 'text' ? text.trim() !== '' : pages.length > 0;
+  const allRecognized = pages.every((p) => p.status === 'recognized');
+  const canSubmit = !busy && source.trim() !== '' && ready && allRecognized;
+
+  return (
+    <>
+      <h1>Новый материал</h1>
+      <div className="toggle">
+        {(['text', 'photo'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={mode === m}
+            // The material is created for one kind, so switching is locked once photos are added.
+            disabled={material !== null && m !== mode}
+            onClick={() => setMode(m)}
+          >
+            {m === 'text' ? 'Текст' : 'Фото'}
+          </button>
+        ))}
+      </div>
+
+      {mode === 'text' ? (
+        <label className="field">
+          Текст
+          <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+      ) : (
+        <>
+          <ul className="list">
+            {pages.map((p) => (
+              <li key={p.n}>
+                <span>
+                  стр. {p.n} {PAGE_LABEL[p.status]}
+                </span>
+                {p.status === 'failed' && (
+                  <>
+                    <div role="alert">{p.error}</div>
+                    <button type="button" disabled={busy} onClick={() => retry(p.n)}>
+                      Повторить
+                    </button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/jpeg,image/png,application/pdf"
+            multiple
+            hidden
+            aria-label="Файл страницы"
+            onChange={(e) => {
+              if (e.target.files?.length) addFiles([...e.target.files]);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            disabled={busy || source.trim() === ''}
+            onClick={() => fileInput.current?.click()}
+          >
+            {pages.length === 0 ? 'Добавить страницу' : 'Ещё страница'}
+          </button>
+          <p className="muted">Снимок с камеры или файл: JPG, PDF.</p>
+        </>
+      )}
+
+      <label className="field">
+        Источник
+        <input
+          value={source}
+          disabled={material !== null}
+          placeholder="Édito A1 · Unité 4, p. 58–59"
+          onChange={(e) => setSource(e.target.value)}
+        />
+        <span className="muted">Попадёт в карточки и определит колоду в Anki.</span>
+      </label>
+
+      <fieldset className="field" disabled={material !== null}>
+        <legend>Что сделать</legend>
+        {(
+          [
+            ['cards', 'Карточки для новых слов'],
+            ['test', 'Тест на понимание'],
+            ['grammar', 'Грамматика из материала'],
+          ] as const
+        ).map(([key, label]) => (
+          <label key={key} className="check">
+            <input
+              type="checkbox"
+              checked={options[key]}
+              onChange={(e) => setOptions({ ...options, [key]: e.target.checked })}
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+
+      {error && <p role="alert">{error}</p>}
+      <button type="button" className="primary" disabled={!canSubmit} onClick={submit}>
+        {mode === 'photo' && pages.length > 0
+          ? `Обработать ${pages.length} ${pageWord(pages.length)}`
+          : 'Обработать'}
+      </button>
+      <p className="muted">Слова, которые уже есть в базе, повторно не создаются.</p>
+    </>
+  );
+}

@@ -1,0 +1,96 @@
+import { expect, test } from '@playwright/test';
+
+const material = {
+  id: 'm1',
+  kind: 'photo',
+  source: 'Édito A1 · Unité 4, p. 58–59',
+  status: 'draft',
+  new_words: null,
+  existing_words: null,
+  options: { cards: true, test: true, grammar: false },
+  pages: [],
+};
+
+test('photo pages show their status, a failed page is retried alone, then the material is processed', async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  let attempts = 0;
+  await page.route('**/api/materials/defaults', (r) =>
+    r.fulfill({ json: { source: 'Édito A1 · Unité 4, p. 58–59' } }),
+  );
+  await page.route('**/api/materials', (r) => {
+    calls.push(`${r.request().method()} /materials ${r.request().postData()}`);
+    return r.fulfill({ status: 201, json: material });
+  });
+  await page.route('**/api/materials/m1/pages', (r) => {
+    attempts++;
+    calls.push('upload');
+    return r.fulfill({
+      status: 201,
+      json:
+        attempts === 2
+          ? { n: 2, status: 'failed', text: null, error: 'recognition failed' }
+          : { n: attempts, status: 'recognized', text: 'x', error: null },
+    });
+  });
+  await page.route('**/api/materials/m1/pages/2/retry', (r) => {
+    calls.push('retry 2');
+    return r.fulfill({ json: { n: 2, status: 'recognized', text: 'x', error: null } });
+  });
+  await page.route('**/api/materials/m1/process', (r) =>
+    r.fulfill({ json: { ...material, status: 'processed', new_words: 14, existing_words: 9 } }),
+  );
+
+  await page.goto('/materials/new');
+  await expect(page.getByLabel('Источник')).toHaveValue('Édito A1 · Unité 4, p. 58–59');
+  await expect(page.getByLabel('Карточки для новых слов')).toBeChecked();
+  await expect(page.getByLabel('Тест на понимание')).toBeChecked();
+  await expect(page.getByLabel('Грамматика из материала')).not.toBeChecked();
+
+  await page.getByRole('button', { name: 'Фото' }).click();
+  const file = { name: 'p.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([1, 2, 3]) };
+  await page.getByLabel('Файл страницы').setInputFiles(file);
+  await expect(page.getByText('стр. 1 распознана')).toBeVisible();
+  await page.getByLabel('Файл страницы').setInputFiles(file);
+  await expect(page.getByText('стр. 2 не распознана')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('recognition failed');
+  await expect(page.getByRole('button', { name: 'Обработать 2 страницы' })).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Повторить' }).click();
+  await expect(page.getByText('стр. 2 распознана')).toBeVisible();
+  expect(calls.filter((c) => c === 'upload')).toHaveLength(2);
+
+  await page.getByRole('button', { name: 'Обработать 2 страницы' }).click();
+  await expect(page.getByText('14 новых слов · 9 уже в базе, дублей нет')).toBeVisible();
+  expect(calls[0]).toContain('"kind":"photo"');
+});
+
+test('pasted text is submitted with the checked options only', async ({ page }) => {
+  let created = '';
+  await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: '' } }));
+  await page.route('**/api/materials', (r) => {
+    created = r.request().postData() ?? '';
+    return r.fulfill({ status: 201, json: { ...material, id: 't1', kind: 'text' } });
+  });
+  await page.route('**/api/materials/t1/process', (r) =>
+    r.fulfill({
+      json: { ...material, id: 't1', status: 'processed', new_words: 1, existing_words: 0 },
+    }),
+  );
+
+  await page.goto('/materials/new');
+  await page.getByLabel('Текст', { exact: true }).fill('Je vais à la boulangerie.');
+  await page.getByLabel('Источник').fill('Blog');
+  await page.getByLabel('Тест на понимание').uncheck();
+  await page.getByLabel('Грамматика из материала').check();
+  await page.getByRole('button', { name: 'Обработать' }).click();
+
+  await expect(page.getByText('1 новых слов')).toBeVisible();
+  expect(JSON.parse(created)).toEqual({
+    kind: 'text',
+    source: 'Blog',
+    text: 'Je vais à la boulangerie.',
+    options: { cards: true, test: false, grammar: true },
+  });
+});

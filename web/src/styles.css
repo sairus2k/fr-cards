@@ -61,3 +61,81 @@ h1 {
   color: var(--accent);
   font-weight: 600;
 }
+
+.muted {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.list {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.field {
+  display: block;
+  margin: 16px 0;
+  padding: 0;
+  border: 0;
+}
+
+.field input:not([type="checkbox"]),
+.field textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.toggle {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+button,
+.button {
+  padding: 10px 14px;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: none;
+  background: #ffffff;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+
+button[aria-pressed="true"],
+button.primary {
+  color: #ffffff;
+  background: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+button.primary {
+  width: 100%;
+}
+
+[role="alert"] {
+  color: #b91c1c;
+}

@@ -1,0 +1,32 @@
+export interface Page {
+  n: number;
+  status: 'recognized' | 'failed';
+  text: string | null;
+  error: string | null;
+}
+
+export interface Material {
+  id: string;
+  kind: 'text' | 'photo';
+  source: string;
+  status: 'draft' | 'processed';
+  new_words: number | null;
+  existing_words: number | null;
+  options: { cards: boolean; test: boolean; grammar: boolean };
+  pages: Page[];
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api${path}`, init);
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error ?? `Ошибка ${res.status}`);
+  return body as T;
+}
+
+export function postJson<T>(path: string, body: unknown = {}): Promise<T> {
+  return api<T>(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}

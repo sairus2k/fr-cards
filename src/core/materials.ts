@@ -1,0 +1,288 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { ulid } from 'ulid';
+import type { OcrProvider } from '../adapters/ocr/types.ts';
+import { resolveMediaPath, toMediaPath } from '../lib/cache.ts';
+import { config } from '../lib/config.ts';
+import { buildUid, normalizeCandidate } from './card.ts';
+import { addSource, findCardByLemmaPos, getDb, upsertCard } from './db.ts';
+
+export interface MaterialOptions {
+  cards: boolean;
+  test: boolean;
+  grammar: boolean;
+}
+
+export interface MaterialPage {
+  n: number;
+  status: 'recognized' | 'failed';
+  text: string | null;
+  error: string | null;
+}
+
+export interface Material {
+  id: string;
+  kind: 'text' | 'photo';
+  source: string;
+  book: string | null;
+  book_unit: string | null;
+  text: string | null;
+  options: MaterialOptions;
+  status: 'draft' | 'processed';
+  new_words: number | null;
+  existing_words: number | null;
+  created_at: number;
+  processed_at: number | null;
+  pages: MaterialPage[];
+}
+
+/** An error the caller can show to the user as is; status is the HTTP status it maps to. */
+export class MaterialError extends Error {
+  constructor(
+    message: string,
+    readonly status: 404 | 409 | 422 | 502,
+  ) {
+    super(message);
+  }
+}
+
+const PAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.pdf']);
+const UNIT_SEPARATOR = ' · ';
+
+/**
+ * «Édito A1 · Unité 4, p. 58–59» → book «Édito A1» (the Anki subdeck, as `--book` in the CLI)
+ * and unit «Unité 4». A source without the separator is only a book.
+ */
+export function parseSource(source: string): { book: string; book_unit: string | null } {
+  const at = source.indexOf(UNIT_SEPARATOR);
+  if (at < 0) return { book: source, book_unit: null };
+  const unit = source
+    .slice(at + UNIT_SEPARATOR.length)
+    .split(',')[0]
+    ?.trim();
+  return { book: source.slice(0, at).trim(), book_unit: unit || null };
+}
+
+interface MaterialRow {
+  id: string;
+  kind: 'text' | 'photo';
+  source: string;
+  book: string | null;
+  book_unit: string | null;
+  text: string | null;
+  want_cards: number;
+  want_test: number;
+  want_grammar: number;
+  status: 'draft' | 'processed';
+  new_words: number | null;
+  existing_words: number | null;
+  created_at: number;
+  processed_at: number | null;
+}
+
+function toMaterial(row: MaterialRow): Material {
+  const pages = getDb()
+    .prepare('SELECT n, status, text, error FROM material_pages WHERE material_id = ? ORDER BY n')
+    .all(row.id) as MaterialPage[];
+  return {
+    id: row.id,
+    kind: row.kind,
+    source: row.source,
+    book: row.book,
+    book_unit: row.book_unit,
+    text: row.text,
+    options: {
+      cards: !!row.want_cards,
+      test: !!row.want_test,
+      grammar: !!row.want_grammar,
+    },
+    status: row.status,
+    new_words: row.new_words,
+    existing_words: row.existing_words,
+    created_at: row.created_at,
+    processed_at: row.processed_at,
+    pages,
+  };
+}
+
+function loadRow(id: string): MaterialRow {
+  const row = getDb().prepare('SELECT * FROM materials WHERE id = ?').get(id) as
+    | MaterialRow
+    | undefined;
+  if (!row) throw new MaterialError('Material not found', 404);
+  return row;
+}
+
+export function getMaterial(id: string): Material {
+  return toMaterial(loadRow(id));
+}
+
+export function listMaterials(): Material[] {
+  const rows = getDb()
+    .prepare('SELECT * FROM materials ORDER BY created_at DESC, id DESC')
+    .all() as MaterialRow[];
+  return rows.map(toMaterial);
+}
+
+/** The source of the latest material: the unit the learner is working through. */
+export function defaultSource(): string {
+  const row = getDb()
+    .prepare('SELECT source FROM materials ORDER BY created_at DESC, id DESC LIMIT 1')
+    .get() as { source: string } | undefined;
+  return row?.source ?? '';
+}
+
+export interface CreateMaterialInput {
+  kind: 'text' | 'photo';
+  source: string;
+  text?: string;
+  options: MaterialOptions;
+}
+
+export function createMaterial(input: CreateMaterialInput): Material {
+  const source = input.source.trim();
+  if (!source) throw new MaterialError('Source is required', 422);
+  const text = input.text?.trim() || null;
+  if (input.kind === 'text' && !text) throw new MaterialError('Text is required', 422);
+  const { book, book_unit } = parseSource(source);
+  const id = ulid();
+  getDb()
+    .prepare(
+      `INSERT INTO materials (id, kind, source, book, book_unit, text, want_cards, want_test, want_grammar, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)`,
+    )
+    .run(
+      id,
+      input.kind,
+      source,
+      book,
+      book_unit,
+      input.kind === 'text' ? text : null,
+      +input.options.cards,
+      +input.options.test,
+      +input.options.grammar,
+      Date.now(),
+    );
+  return getMaterial(id);
+}
+
+function requireDraftPhotos(id: string): void {
+  const row = loadRow(id);
+  if (row.kind !== 'photo') throw new MaterialError('Only photo materials have pages', 409);
+  if (row.status !== 'draft') throw new MaterialError('Material is already processed', 409);
+}
+
+function pageFilePath(materialId: string, n: number): string {
+  const row = getDb()
+    .prepare('SELECT path FROM material_pages WHERE material_id = ? AND n = ?')
+    .get(materialId, n) as { path: string } | undefined;
+  if (!row) throw new MaterialError('Page not found', 404);
+  return resolveMediaPath(row.path);
+}
+
+async function recognize(filePath: string, ocr: OcrProvider) {
+  try {
+    return { status: 'recognized' as const, text: await ocr.readText(filePath), error: null };
+  } catch (err) {
+    return { status: 'failed' as const, text: null, error: (err as Error).message };
+  }
+}
+
+/** Stores the file and recognizes it; a recognition failure is kept on the page, not thrown. */
+export async function addPage(
+  materialId: string,
+  file: { name: string; data: Uint8Array },
+  ocr: OcrProvider,
+): Promise<MaterialPage> {
+  requireDraftPhotos(materialId);
+  const ext = extname(file.name).toLowerCase();
+  if (!PAGE_EXTENSIONS.has(ext)) throw new MaterialError('Only JPG, PNG or PDF files', 422);
+
+  const db = getDb();
+  const { next } = db
+    .prepare('SELECT COALESCE(MAX(n), 0) + 1 AS next FROM material_pages WHERE material_id = ?')
+    .get(materialId) as { next: number };
+  const dir = join(config.mediaDir, 'materials', materialId);
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${next}${ext}`);
+  writeFileSync(path, file.data);
+
+  const result = await recognize(path, ocr);
+  db.prepare(
+    'INSERT INTO material_pages (material_id, n, path, status, text, error) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(materialId, next, toMediaPath(path), result.status, result.text, result.error);
+  return { n: next, ...result };
+}
+
+/** Recognizes one page again; the other pages are left as they are. */
+export async function retryPage(
+  materialId: string,
+  n: number,
+  ocr: OcrProvider,
+): Promise<MaterialPage> {
+  requireDraftPhotos(materialId);
+  const result = await recognize(pageFilePath(materialId, n), ocr);
+  getDb()
+    .prepare(
+      'UPDATE material_pages SET status = ?, text = ?, error = ? WHERE material_id = ? AND n = ?',
+    )
+    .run(result.status, result.text, result.error, materialId, n);
+  return { n, ...result };
+}
+
+/**
+ * Runs the checked options. Words already in the database only get the material's source:
+ * no second card, and the card keeps its deck. New words wait as `pending` cards for review.
+ * The comprehension test and grammar options are stored and picked up by their own steps.
+ */
+export async function processMaterial(id: string, ocr: OcrProvider): Promise<Material> {
+  const row = loadRow(id);
+  if (row.status !== 'draft') throw new MaterialError('Material is already processed', 409);
+
+  let text = row.text;
+  if (row.kind === 'photo') {
+    const pages = getMaterial(id).pages;
+    if (pages.length === 0) throw new MaterialError('Add at least one page', 422);
+    if (pages.some((p) => p.status === 'failed')) {
+      throw new MaterialError('Some pages are not recognized; retry them first', 409);
+    }
+    text = pages.map((p) => p.text).join('\n\n');
+  }
+
+  let counts: { fresh: number; existing: number } | null = null;
+  if (row.want_cards) {
+    let candidates: Awaited<ReturnType<OcrProvider['extractFromText']>>;
+    try {
+      candidates = await ocr.extractFromText(text ?? '');
+    } catch (err) {
+      throw new MaterialError(`Word extraction failed: ${(err as Error).message}`, 502);
+    }
+    counts = getDb().transaction(() => {
+      const seen = new Set<string>();
+      let fresh = 0;
+      let existing = 0;
+      for (const candidate of candidates) {
+        const norm = normalizeCandidate(candidate);
+        const uid = buildUid(norm.lemma, norm.pos);
+        if (seen.has(uid)) continue;
+        seen.add(uid);
+        if (findCardByLemmaPos(norm.lemma, norm.pos)) {
+          existing++;
+        } else {
+          upsertCard({ ...norm, uid, book: row.book, status: 'pending' });
+          fresh++;
+        }
+        addSource(uid, row.source);
+      }
+      return { fresh, existing };
+    })();
+  }
+
+  getDb()
+    .prepare(
+      `UPDATE materials SET status = 'processed', text = ?, new_words = ?, existing_words = ?, processed_at = ?
+       WHERE id = ?`,
+    )
+    .run(text, counts?.fresh ?? null, counts?.existing ?? null, Date.now(), id);
+  return getMaterial(id);
+}
