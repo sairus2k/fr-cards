@@ -3,6 +3,7 @@ import { Command } from 'commander';
 import { addCommand } from './add.ts';
 import { cleanAudioCommand } from './clean-audio.ts';
 import { enrichCommand } from './enrich.ts';
+import { goalSetCommand, goalShowCommand } from './goal.ts';
 import { ingestCommand } from './ingest.ts';
 import { pushCommand } from './push.ts';
 import { reviewCommand } from './review.ts';
@@ -109,6 +110,23 @@ program
   .description('List ElevenLabs voices accessible to ELEVENLABS_API_KEY.')
   .action(async () => {
     await voicesCommand();
+  });
+
+const goal = program.command('goal').description('Grammar goal: target CEFR level and date.');
+goal
+  .command('set')
+  .description('Set the target level, exam label and date.')
+  .requiredOption('-l, --level <level>', 'A1|A2|B1')
+  .requiredOption('-d, --date <date>', 'target date, YYYY-MM-DD')
+  .option('-e, --exam <exam>', 'exam label (default: "DELF <level>")')
+  .action((opts) => {
+    goalSetCommand(opts);
+  });
+goal
+  .command('show')
+  .description('Show the goal and progress against it.')
+  .action(() => {
+    goalShowCommand();
   });
 
 program.parseAsync(process.argv).catch((err) => {
