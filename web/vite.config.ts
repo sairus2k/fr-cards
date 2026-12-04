@@ -15,8 +15,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      // Behind Cloudflare Access the manifest request must carry the session cookie, or it is
-      // redirected to the login page and the app cannot be installed.
+      // Behind an authenticating proxy the manifest request must carry the session cookie, or it
+      // is redirected to the login page and the app cannot be installed.
       useCredentials: true,
       includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
       manifest: {

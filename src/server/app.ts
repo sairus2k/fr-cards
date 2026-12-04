@@ -2,18 +2,16 @@ import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { getDb } from '../core/db.ts';
-import { type AccessOptions, cloudflareAccess } from './access.ts';
 
 export interface AppOptions {
-  access?: AccessOptions;
   /** Directory with the built PWA; omitted in development, where Vite serves it. */
   webRoot?: string;
 }
 
-export function createApp({ access, webRoot }: AppOptions = {}): Hono {
+// No authentication in the app: access is restricted in front of it, at the proxy and network.
+export function createApp({ webRoot }: AppOptions = {}): Hono {
   const app = new Hono();
 
-  // Registered before the Access check: the container healthcheck calls it without a token.
   app.get('/api/health', (c) => {
     try {
       const { n } = getDb().prepare('SELECT count(*) AS n FROM _migrations').get() as {
@@ -25,7 +23,6 @@ export function createApp({ access, webRoot }: AppOptions = {}): Hono {
     }
   });
 
-  if (access) app.use('/api/*', cloudflareAccess(access));
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
 
   if (webRoot) {

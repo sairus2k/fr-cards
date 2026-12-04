@@ -41,9 +41,6 @@ export const config = {
   claudeBin: process.env.CLAUDE_BIN ?? 'claude',
 
   port: Number(process.env.PORT ?? 3000),
-  // Both set → every /api request must carry a valid Cloudflare Access token.
-  cfAccessTeamDomain: process.env.CF_ACCESS_TEAM_DOMAIN ?? '',
-  cfAccessAud: process.env.CF_ACCESS_AUD ?? '',
   webRoot: resolve(process.cwd(), 'dist/web'),
 
   dataDir: resolve(process.cwd(), 'data'),

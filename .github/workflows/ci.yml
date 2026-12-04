@@ -41,13 +41,10 @@ jobs:
       - name: Smoke test the image
         shell: bash
         run: |
-          docker run -d --rm -p 8080:3000 \
-            -e CF_ACCESS_TEAM_DOMAIN=example.cloudflareaccess.com -e CF_ACCESS_AUD=ci \
-            "$IMAGE:$GITHUB_SHA"
+          docker run -d --rm -p 8080:3000 "$IMAGE:$GITHUB_SHA"
           for _ in $(seq 20); do curl -fs http://localhost:8080/api/health > /dev/null && break; sleep 0.5; done
           curl -fsS http://localhost:8080/api/health
           curl -fsS http://localhost:8080/topics | grep -q '<div id="root">'
           curl -fsI http://localhost:8080/manifest.webmanifest | grep -i '^content-type: application/manifest+json'
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/anything)" = 401
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - run: docker push --all-tags "$IMAGE"
