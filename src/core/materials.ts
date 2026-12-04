@@ -264,18 +264,23 @@ export async function processMaterial(id: string, ocr: OcrProvider): Promise<Mat
       const seen = new Set<string>();
       let fresh = 0;
       let existing = 0;
+      const link = getDb().prepare(
+        'INSERT INTO material_cards (material_id, card_uid, position, existing) VALUES (?, ?, ?, ?)',
+      );
       for (const candidate of candidates) {
         const norm = normalizeCandidate(candidate);
         const uid = buildUid(norm.lemma, norm.pos);
         if (seen.has(uid)) continue;
         seen.add(uid);
-        if (findCardByLemmaPos(norm.lemma, norm.pos)) {
+        const isExisting = !!findCardByLemmaPos(norm.lemma, norm.pos);
+        if (isExisting) {
           existing++;
         } else {
           upsertCard({ ...norm, uid, book: row.book, status: 'pending' });
           fresh++;
         }
         addSource(uid, row.source);
+        link.run(id, uid, seen.size, +isExisting);
       }
       return { fresh, existing };
     })();

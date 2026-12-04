@@ -107,3 +107,24 @@ export interface TopicsOverview {
   recheck: { aspect_id: string; topic: string; closed_at: number; tasks: number } | null;
   topics: TopicView[];
 }
+
+export interface ReviewCard {
+  uid: string;
+  lemma_display: string;
+  pos: string;
+  gender: 'm' | 'f' | null;
+  sentence: string | null;
+  page: number | null;
+  translation: string | null;
+  deck: string;
+  existing: boolean;
+}
+
+export interface ReviewQueue {
+  material: { id: string; source: string } | null;
+  position: number;
+  total: number;
+  current: ReviewCard | null;
+  upcoming: { uid: string; lemma_display: string; pos: string; existing: boolean }[];
+  remaining: number;
+}

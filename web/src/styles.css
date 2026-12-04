@@ -184,3 +184,15 @@ h2 {
   color: var(--accent);
   border-color: var(--accent);
 }
+
+.actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.actions button.primary {
+  width: auto;
+}

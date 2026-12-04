@@ -12,6 +12,7 @@ import {
   setStatus,
 } from '../core/db.ts';
 import type { CardRow, MediaKind } from '../core/schema.ts';
+import { resolveMediaPath } from '../lib/cache.ts';
 import { config } from '../lib/config.ts';
 import { log } from '../lib/log.ts';
 
@@ -34,6 +35,29 @@ function pickImageProvider(): ImageProvider | null {
       log.warn({ provider: config.imageProvider }, 'unknown image provider, skipping images');
       return null;
   }
+}
+
+function voiceRole(card: CardRow): VoiceRole {
+  return card.gender === 'm' ? 'm' : card.gender === 'f' ? 'f' : 'n';
+}
+
+/** Fetches and records the word's pronunciation, falling back to TTS; returns its absolute path. */
+export async function ensureWordAudio(card: CardRow): Promise<string> {
+  const have = getMediaByKind(card.uid, 'word_audio');
+  if (have) return resolveMediaPath(have.path);
+  const wordAudio = pickWordAudio();
+  const primary = wordAudio
+    ? await wordAudio.fetch(card.lemma, card.lemma_display ?? undefined)
+    : null;
+  const result = primary ?? (await pickWordTtsFallback().fetch(card.lemma, voiceRole(card)));
+  recordMedia({
+    card_uid: card.uid,
+    kind: 'word_audio',
+    hash: result.hash,
+    path: result.path,
+    provider: result.provider,
+  });
+  return result.path;
 }
 
 export async function enrichCommand(opts: EnrichOptions): Promise<void> {
@@ -59,31 +83,19 @@ export async function enrichCommand(opts: EnrichOptions): Promise<void> {
   }
 
   const imageProvider = opts.skipImages ? null : pickImageProvider();
-  const wordAudio = pickWordAudio();
   const sentenceTts = pickSentenceTts();
-  const wordTtsFallback = pickWordTtsFallback();
 
   for (const card of cards) {
     const needs = neededMedia(card, !!imageProvider);
     if (opts.missingOnly && needs.length === 0) continue;
 
-    const role: VoiceRole = card.gender === 'm' ? 'm' : card.gender === 'f' ? 'f' : 'n';
+    const role = voiceRole(card);
 
     let progressed = false;
 
     if (needs.includes('word_audio')) {
       try {
-        const primary = wordAudio
-          ? await wordAudio.fetch(card.lemma, card.lemma_display ?? undefined)
-          : null;
-        const result = primary ?? (await wordTtsFallback.fetch(card.lemma, role));
-        recordMedia({
-          card_uid: card.uid,
-          kind: 'word_audio',
-          hash: result.hash,
-          path: result.path,
-          provider: result.provider,
-        });
+        await ensureWordAudio(card);
         progressed = true;
       } catch (err) {
         log.warn({ uid: card.uid, err: (err as Error).message }, 'word_audio failed');

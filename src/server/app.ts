@@ -5,10 +5,13 @@ import { claudeCodeExercises } from '../adapters/exercises/claude-code.ts';
 import type { ExerciseGenerator } from '../adapters/exercises/types.ts';
 import { claudeCodeOcr } from '../adapters/ocr/claude-code.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
+import { ensureWordAudio } from '../cli/enrich.ts';
 import { getDb } from '../core/db.ts';
 import { booksRoutes } from './books.ts';
 import { exercisesRoutes } from './exercises.ts';
+import { enrichAndPush } from './finalize.ts';
 import { materialsRoutes } from './materials.ts';
+import { type ReviewDeps, reviewRoutes } from './review.ts';
 import { topicsRoutes } from './topics.ts';
 
 export interface AppOptions {
@@ -18,6 +21,8 @@ export interface AppOptions {
   ocr?: OcrProvider;
   /** Writes the exercises; replaced in tests. */
   exercises?: ExerciseGenerator;
+  /** Enriches and pushes accepted cards, and fetches word audio; replaced in tests. */
+  review?: ReviewDeps;
 }
 
 // No authentication in the app: access is restricted in front of it, at the proxy and network.
@@ -25,6 +30,7 @@ export function createApp({
   webRoot,
   ocr = claudeCodeOcr,
   exercises = claudeCodeExercises,
+  review = { finalize: enrichAndPush, wordAudio: ensureWordAudio },
 }: AppOptions = {}): Hono {
   const app = new Hono();
 
@@ -42,6 +48,7 @@ export function createApp({
   app.route('/api/books', booksRoutes(ocr));
   app.route('/api/exercises', exercisesRoutes(exercises));
   app.route('/api/materials', materialsRoutes(ocr));
+  app.route('/api/review', reviewRoutes(review));
   app.route('/api/topics', topicsRoutes());
 
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
