@@ -154,3 +154,33 @@ button.primary {
 .rows dd {
   margin: 0;
 }
+
+h2 {
+  margin: 20px 0 8px;
+  font-size: 18px;
+}
+
+.card {
+  display: block;
+  margin: 12px 0;
+  padding: 12px;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.card .list {
+  margin: 8px 0;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.banner {
+  color: var(--accent);
+  border-color: var(--accent);
+}

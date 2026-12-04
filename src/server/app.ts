@@ -9,6 +9,7 @@ import { getDb } from '../core/db.ts';
 import { booksRoutes } from './books.ts';
 import { exercisesRoutes } from './exercises.ts';
 import { materialsRoutes } from './materials.ts';
+import { topicsRoutes } from './topics.ts';
 
 export interface AppOptions {
   /** Directory with the built PWA; omitted in development, where Vite serves it. */
@@ -41,6 +42,7 @@ export function createApp({
   app.route('/api/books', booksRoutes(ocr));
   app.route('/api/exercises', exercisesRoutes(exercises));
   app.route('/api/materials', materialsRoutes(ocr));
+  app.route('/api/topics', topicsRoutes());
 
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
 

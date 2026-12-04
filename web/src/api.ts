@@ -73,3 +73,37 @@ export interface ExerciseAnswer {
   expected: string;
   session: ExerciseSession;
 }
+
+export type AspectState =
+  | { kind: 'locked' }
+  | { kind: 'available' }
+  | { kind: 'in_progress'; level: number }
+  | { kind: 'closed' }
+  | { kind: 'above_goal' };
+
+export interface TopicView {
+  title: string;
+  status: 'open' | 'in_progress' | 'closed' | 'later';
+  status_label: string;
+  aspects: { id: string; title: string; level: string; state: AspectState }[];
+  closed: number;
+  total: number;
+  levels: string;
+  sources: string | null;
+  opens_in: string | null;
+}
+
+export interface TopicsOverview {
+  book: { title: string; unit_label: string } | null;
+  goal: {
+    exam: string;
+    level: string;
+    target_date: string;
+    closed: number;
+    total: number;
+    neededPerWeek: number;
+    schedule: 'done' | 'on_track' | 'behind';
+  } | null;
+  recheck: { aspect_id: string; topic: string; closed_at: number; tasks: number } | null;
+  topics: TopicView[];
+}

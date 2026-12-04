@@ -1,14 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api, type Book as BookData, type BookUnit, postJson } from '../api.ts';
-
-function plural(n: number, one: string, few: string, many: string): string {
-  const last = n % 10;
-  if (n % 100 >= 11 && n % 100 <= 14) return many;
-  if (last === 1) return one;
-  if (last >= 2 && last <= 4) return few;
-  return many;
-}
+import { plural } from '../plural.ts';
 
 function unitName(u: BookUnit): string {
   return u.title ? `${u.label} · ${u.title}` : u.label;
