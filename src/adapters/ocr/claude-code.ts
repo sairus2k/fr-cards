@@ -46,7 +46,7 @@ Split it into units, in book order, and return ONLY a JSON array of:
 Use only ids from the catalog. Never invent an id; put such grammar into "unmatched".
 Return ONLY the JSON array. No prose, no fences.`;
 
-function extractJsonArray(stdout: string): string {
+export function extractJsonArray(stdout: string): string {
   const trimmed = stdout.trim();
   if (trimmed.startsWith('[')) return trimmed;
   // Try to find the first [...] block
@@ -56,7 +56,7 @@ function extractJsonArray(stdout: string): string {
   throw new Error('Could not locate JSON array in claude output');
 }
 
-async function runClaude(prompt: string): Promise<string> {
+export async function runClaude(prompt: string): Promise<string> {
   const result = await execa(
     config.claudeBin,
     ['-p', prompt, '--output-format', 'text', '--allowedTools', 'Read'],

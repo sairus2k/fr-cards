@@ -167,7 +167,7 @@ export function getGoalSummary(now = new Date()): GoalSummary {
   return goalSummary(listAspectsInDependencyOrder(), loadProgress(), requireGoal(), now);
 }
 
-function requireStartable(aspectId: string): AspectState {
+export function requireStartable(aspectId: string): AspectState {
   const state = getAspectStates().get(aspectId);
   if (!state) throw new Error(`Unknown aspect "${aspectId}"`);
   if (state.kind !== 'available' && state.kind !== 'in_progress') {

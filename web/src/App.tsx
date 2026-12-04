@@ -2,6 +2,7 @@ import { Navigate, NavLink, Route, Routes } from 'react-router';
 import { AddBook } from './screens/AddBook.tsx';
 import { AddMaterial } from './screens/AddMaterial.tsx';
 import { Book } from './screens/Book.tsx';
+import { Exercise } from './screens/Exercise.tsx';
 import { Materials } from './screens/Materials.tsx';
 import { Topics } from './screens/Topics.tsx';
 import { Words } from './screens/Words.tsx';
@@ -19,6 +20,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/topics" replace />} />
           <Route path="/topics" element={<Topics />} />
+          <Route path="/exercise/:aspectId" element={<Exercise />} />
           <Route path="/materials" element={<Materials />} />
           <Route path="/materials/new" element={<AddMaterial />} />
           <Route path="/book" element={<Book />} />

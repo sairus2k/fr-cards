@@ -1,10 +1,13 @@
 import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
+import { claudeCodeExercises } from '../adapters/exercises/claude-code.ts';
+import type { ExerciseGenerator } from '../adapters/exercises/types.ts';
 import { claudeCodeOcr } from '../adapters/ocr/claude-code.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
 import { getDb } from '../core/db.ts';
 import { booksRoutes } from './books.ts';
+import { exercisesRoutes } from './exercises.ts';
 import { materialsRoutes } from './materials.ts';
 
 export interface AppOptions {
@@ -12,10 +15,16 @@ export interface AppOptions {
   webRoot?: string;
   /** Recognizes photos and extracts words; replaced in tests. */
   ocr?: OcrProvider;
+  /** Writes the exercises; replaced in tests. */
+  exercises?: ExerciseGenerator;
 }
 
 // No authentication in the app: access is restricted in front of it, at the proxy and network.
-export function createApp({ webRoot, ocr = claudeCodeOcr }: AppOptions = {}): Hono {
+export function createApp({
+  webRoot,
+  ocr = claudeCodeOcr,
+  exercises = claudeCodeExercises,
+}: AppOptions = {}): Hono {
   const app = new Hono();
 
   app.get('/api/health', (c) => {
@@ -30,6 +39,7 @@ export function createApp({ webRoot, ocr = claudeCodeOcr }: AppOptions = {}): Ho
   });
 
   app.route('/api/books', booksRoutes(ocr));
+  app.route('/api/exercises', exercisesRoutes(exercises));
   app.route('/api/materials', materialsRoutes(ocr));
 
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));

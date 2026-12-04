@@ -1,0 +1,9 @@
+Voici les exercices demandés :
+[
+  {"sentence": "Nous ___ deux enfants et un chat.", "translation": "У нас двое детей и кот.", "answer": "avons", "hint": "Глагол выбираешь сам: être или avoir.", "words": ["enfant", "chat"]},
+  {"sentence": "Mon chat ___ très gros.", "translation": "Мой кот очень толстый.", "answer": "est", "hint": null, "words": ["chat"]},
+  {"sentence": "Vous ___ une belle maison.", "translation": "У вас красивый дом.", "answer": "avez", "words": ["maison"]},
+  {"sentence": "Les enfants ___ à l'école.", "translation": "Дети в школе.", "answer": "sont", "hint": null, "words": ["enfant", "école"]},
+  {"sentence": "J'___ faim.", "translation": "Я хочу есть.", "answer": "ai", "hint": "Не «быть».", "words": ["faim"]},
+  {"sentence": "Tu ___ un bon professeur.", "translation": "Ты хороший учитель.", "answer": "es", "hint": null, "words": ["professeur"]}
+]

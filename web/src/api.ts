@@ -49,3 +49,27 @@ export interface Book {
   units: BookUnit[];
   later: { aspect_id: string; unit_n: number; unit_label: string }[];
 }
+
+export interface ExerciseSession {
+  id: string;
+  aspect_id: string;
+  aspect_title: string;
+  level: number;
+  size: number;
+  status: 'active' | 'passed' | 'failed';
+  answered: number;
+  current: {
+    n: number;
+    sentence: string;
+    translation: string;
+    hint: string | null;
+    words: string[];
+  } | null;
+  result: { correct: number; passed: boolean; aspect_level: number | 'closed' } | null;
+}
+
+export interface ExerciseAnswer {
+  correct: boolean;
+  expected: string;
+  session: ExerciseSession;
+}
