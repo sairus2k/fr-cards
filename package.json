@@ -4,6 +4,7 @@
   "description": "Semi-automatic Anki card builder for French (A1+) from book scans",
   "type": "module",
   "private": true,
+  "license": "AGPL-3.0-only",
   "bin": {
     "fr-cards": "./dist/cli/index.js"
   },
