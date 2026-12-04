@@ -1,4 +1,4 @@
-import type { Candidate } from '../../core/schema.ts';
+import type { Candidate, TocUnit } from '../../core/schema.ts';
 
 export interface OcrProvider {
   readonly id: string;
@@ -8,4 +8,12 @@ export interface OcrProvider {
   readText(filePath: string): Promise<string>;
   /** Extracts vocabulary candidates from French text. */
   extractFromText(text: string): Promise<Candidate[]>;
+  /**
+   * Splits a table of contents into units and maps each unit's grammar to the given catalog;
+   * grammar that fits no catalog aspect comes back as `unmatched`.
+   */
+  parseToc(
+    text: string,
+    catalog: readonly { id: string; title: string; level: string }[],
+  ): Promise<TocUnit[]>;
 }

@@ -47,6 +47,9 @@ function fakeOcr(): FakeOcr {
       if (ocr.failPages.has(name)) throw new Error('recognition failed');
       return `text of ${name}`;
     },
+    async parseToc() {
+      throw new Error('not used');
+    },
     async extractFromText(text) {
       ocr.extractedTexts.push(text);
       return ocr.words;

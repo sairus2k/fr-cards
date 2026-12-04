@@ -139,3 +139,18 @@ button.primary {
 [role="alert"] {
   color: #b91c1c;
 }
+
+.rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+}
+
+.rows dt {
+  color: var(--muted);
+}
+
+.rows dd {
+  margin: 0;
+}

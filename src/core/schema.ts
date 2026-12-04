@@ -25,6 +25,16 @@ export type Candidate = z.infer<typeof Candidate>;
 
 export const CandidateList = z.array(Candidate);
 
+/** One unit read from a textbook's table of contents; `aspects` are catalog ids. */
+export const TocUnit = z.object({
+  label: z.string(),
+  title: z.string().nullable(),
+  aspects: z.array(z.string()),
+  unmatched: z.array(z.string()),
+});
+export type TocUnit = z.infer<typeof TocUnit>;
+export const TocUnitList = z.array(TocUnit);
+
 /** Persisted card row. */
 export interface CardRow {
   uid: string;

@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { claudeCodeOcr } from '../adapters/ocr/claude-code.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
 import { getDb } from '../core/db.ts';
+import { booksRoutes } from './books.ts';
 import { materialsRoutes } from './materials.ts';
 
 export interface AppOptions {
@@ -28,6 +29,7 @@ export function createApp({ webRoot, ocr = claudeCodeOcr }: AppOptions = {}): Ho
     }
   });
 
+  app.route('/api/books', booksRoutes(ocr));
   app.route('/api/materials', materialsRoutes(ocr));
 
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));

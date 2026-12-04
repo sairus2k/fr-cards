@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { execa } from 'execa';
-import { type Candidate, CandidateList } from '../../core/schema.ts';
+import { type Candidate, CandidateList, type TocUnit, TocUnitList } from '../../core/schema.ts';
 import { config } from '../../lib/config.ts';
 import type { OcrProvider } from './types.ts';
 
@@ -33,6 +33,18 @@ const PROMPT_TEXT = PROMPT.replace(
 
 const READ_PROMPT = `You will be given a path to a photo or PDF of a French textbook page.
 Transcribe all the French text on it, in reading order. Return ONLY the transcribed text. No prose, no fences.`;
+
+const TOC_PROMPT = `You will be given the table of contents of a French textbook and a catalog of grammar aspects.
+Split it into units, in book order, and return ONLY a JSON array of:
+{
+  "label": string,            // as printed, e.g. "Unité 4"
+  "title": string | null,     // the unit title, e.g. "Ma ville"
+  "aspects": string[],        // ids of catalog aspects that the unit's grammar covers
+  "unmatched": string[]       // grammar items of the unit that fit no catalog aspect, as printed
+}
+
+Use only ids from the catalog. Never invent an id; put such grammar into "unmatched".
+Return ONLY the JSON array. No prose, no fences.`;
 
 function extractJsonArray(stdout: string): string {
   const trimmed = stdout.trim();
@@ -76,5 +88,12 @@ export const claudeCodeOcr: OcrProvider = {
   async extractFromText(text: string): Promise<Candidate[]> {
     const stdout = await runClaude(`${PROMPT_TEXT}\n\nText:\n${text}\n`);
     return CandidateList.parse(JSON.parse(extractJsonArray(stdout)));
+  },
+  async parseToc(text, catalog): Promise<TocUnit[]> {
+    const lines = catalog.map((a) => `${a.id} (${a.level}): ${a.title}`).join('\n');
+    const stdout = await runClaude(
+      `${TOC_PROMPT}\n\nCatalog:\n${lines}\n\nTable of contents:\n${text}\n`,
+    );
+    return TocUnitList.parse(JSON.parse(extractJsonArray(stdout)));
   },
 };

@@ -30,3 +30,22 @@ export function postJson<T>(path: string, body: unknown = {}): Promise<T> {
     body: JSON.stringify(body),
   });
 }
+
+export interface BookUnit {
+  n: number;
+  label: string;
+  title: string | null;
+  state: 'past' | 'current' | 'future';
+  aspects: { id: string; title: string }[];
+  unmatched: string[];
+  unclosed?: number;
+  pending?: { words: number; grammar_materials: number; tests: number };
+}
+
+export interface Book {
+  id: string;
+  title: string;
+  current_unit: number;
+  units: BookUnit[];
+  later: { aspect_id: string; unit_n: number; unit_label: string }[];
+}

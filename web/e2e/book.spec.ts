@@ -1,0 +1,95 @@
+import { expect, test } from '@playwright/test';
+
+const unit = (n: number, over: object = {}) => ({
+  n,
+  label: `Unité ${n}`,
+  title: null,
+  state: 'future',
+  aspects: [],
+  unmatched: [],
+  ...over,
+});
+
+const book = {
+  id: 'b1',
+  title: 'Édito A1',
+  current_unit: 4,
+  later: [{ aspect_id: 'futur.simple', unit_n: 5, unit_label: 'Unité 5' }],
+  units: [
+    unit(1, { title: 'Bonjour !', state: 'past', unclosed: 0 }),
+    unit(2, { state: 'past', unclosed: 0 }),
+    unit(3, { title: 'Mon quotidien', state: 'past', unclosed: 2 }),
+    unit(4, {
+      title: 'Ma ville',
+      state: 'current',
+      pending: { words: 14, grammar_materials: 1, tests: 2 },
+    }),
+    unit(5, {
+      title: 'Mes goûts',
+      aspects: [{ id: 'futur.simple', title: 'Futur simple' }],
+      unmatched: ['quantité'],
+    }),
+  ],
+};
+
+test('the book screen shows past, current and future units and moves the cursor', async ({
+  page,
+}) => {
+  let advanced = false;
+  await page.route('**/api/books/current', (r) => r.fulfill({ json: book }));
+  await page.route('**/api/books/b1/advance', (r) => {
+    advanced = true;
+    return r.fulfill({ json: { ...book, current_unit: 5 } });
+  });
+
+  await page.goto('/book');
+  await expect(page.getByText('4 / 5')).toBeVisible();
+  await expect(page.getByText('Unité 1 · Bonjour !')).toBeVisible();
+  await expect(page.getByText('— пройден').first()).toBeVisible();
+  await expect(page.getByText('— 2 аспекта не закрыты')).toBeVisible();
+  await expect(page.getByText('Unité 4 · Ma ville')).toBeVisible();
+  await expect(page.getByText('— Я здесь')).toBeVisible();
+  await expect(page.getByRole('link', { name: '14 ждут ревью' })).toHaveAttribute('href', '/words');
+  await expect(page.getByRole('link', { name: '1 материал ждёт разбора' })).toHaveAttribute(
+    'href',
+    '/topics',
+  );
+  await expect(page.getByRole('link', { name: '2 теста на понимание по запросу' })).toHaveAttribute(
+    'href',
+    '/materials',
+  );
+  await expect(page.getByText('План: Futur simple · откроется здесь')).toBeVisible();
+  await expect(page.getByText('Нет в каталоге: quantité')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Перейти к Unité 5' }).click();
+  await expect(page.getByText('5 / 5')).toBeVisible();
+  expect(advanced).toBe(true);
+  await expect(page.getByRole('button', { name: /Перейти к/ })).toHaveCount(0);
+});
+
+test('without a book the screen offers to import one, and unmatched grammar is reported', async ({
+  page,
+}) => {
+  await page.route('**/api/books/current', (r) =>
+    r.fulfill({ status: 404, json: { error: 'No book yet' } }),
+  );
+  let posted = '';
+  await page.route('**/api/books', (r) => {
+    posted = r.request().postData() ?? '';
+    return r.fulfill({
+      status: 201,
+      json: { ...book, units: [unit(1, { state: 'current', unmatched: ['les onomatopées'] })] },
+    });
+  });
+
+  await page.goto('/book');
+  await page.getByRole('link', { name: 'Загрузить оглавление' }).click();
+  await expect(page).toHaveURL('/book/new');
+  await page.getByLabel('Название').fill('Édito A1');
+  await page.getByLabel('Оглавление').fill('1 Bonjour');
+  await page.getByRole('button', { name: 'Загрузить' }).click();
+  await expect(page.getByRole('list', { name: 'Нет в каталоге' })).toContainText(
+    'Unité 1: les onomatopées',
+  );
+  expect(JSON.parse(posted)).toEqual({ title: 'Édito A1', text: '1 Bonjour' });
+});

@@ -4,6 +4,7 @@ import { ulid } from 'ulid';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
 import { resolveMediaPath, toMediaPath } from '../lib/cache.ts';
 import { config } from '../lib/config.ts';
+import { currentUnitSource } from './books.ts';
 import { buildUid, normalizeCandidate } from './card.ts';
 import { addSource, findCardByLemmaPos, getDb, upsertCard } from './db.ts';
 
@@ -124,8 +125,10 @@ export function listMaterials(): Material[] {
   return rows.map(toMaterial);
 }
 
-/** The source of the latest material: the unit the learner is working through. */
+/** The unit the learner is working through: the book's cursor, else the latest material's source. */
 export function defaultSource(): string {
+  const unit = currentUnitSource();
+  if (unit) return unit;
   const row = getDb()
     .prepare('SELECT source FROM materials ORDER BY created_at DESC, id DESC LIMIT 1')
     .get() as { source: string } | undefined;

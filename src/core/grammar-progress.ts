@@ -146,7 +146,7 @@ export function getGoal(): Goal | null {
   return row ?? null;
 }
 
-function loadProgress(): Map<string, AspectProgress> {
+export function loadProgress(): Map<string, AspectProgress> {
   const rows = getDb()
     .prepare('SELECT aspect_id, level, closed_at FROM grammar_progress')
     .all() as { aspect_id: string; level: number; closed_at: number | null }[];
