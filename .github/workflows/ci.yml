@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@12.25.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+
+  # A job of its own, so install scripts never run with a token that can push packages.
+  image:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/sairus2k/fr-cards
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
+      - name: Smoke test the image
+        shell: bash
+        run: |
+          docker run -d --rm -p 8080:3000 \
+            -e CF_ACCESS_TEAM_DOMAIN=example.cloudflareaccess.com -e CF_ACCESS_AUD=ci \
+            "$IMAGE:$GITHUB_SHA"
+          for _ in $(seq 20); do curl -fs http://localhost:8080/api/health > /dev/null && break; sleep 0.5; done
+          curl -fsS http://localhost:8080/api/health
+          curl -fsS http://localhost:8080/topics | grep -q '<div id="root">'
+          curl -fsI http://localhost:8080/manifest.webmanifest | grep -i '^content-type: application/manifest+json'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/anything)" = 401
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - run: docker push --all-tags "$IMAGE"
