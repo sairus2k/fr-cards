@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ulid } from 'ulid';
-import { claudeCodeOcr } from '../adapters/ocr/claude-code.ts';
+import { llmProviders } from '../adapters/llm/index.ts';
 import { buildUid, normalizeCandidate } from '../core/card.ts';
 import { addBatchCandidate, createBatch, findCardByLemmaPos, migrate } from '../core/db.ts';
 import { config } from '../lib/config.ts';
@@ -20,7 +20,7 @@ export async function ingestCommand(imagePath: string, opts: IngestOptions): Pro
   createBatch(batchId, absImage);
 
   console.log(`Batch ${batchId}: extracting candidates from ${absImage}...`);
-  const raw = await claudeCodeOcr.extract(absImage, { source: opts.source });
+  const raw = await llmProviders().ocr.extract(absImage, { source: opts.source });
   console.log(`  ${raw.length} raw candidates`);
 
   const items = raw.map((c) => {

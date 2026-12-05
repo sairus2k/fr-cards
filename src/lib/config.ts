@@ -40,6 +40,12 @@ export const config = {
 
   claudeBin: process.env.CLAUDE_BIN ?? 'claude',
 
+  openrouterApiKey: process.env.OPENROUTER_API_KEY ?? '',
+  openrouterBaseUrl: process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
+  llmProvider: process.env.LLM_PROVIDER as 'openrouter' | 'claude_code' | undefined,
+  llmModel: process.env.LLM_MODEL ?? 'anthropic/claude-sonnet-5.5',
+  llmVisionModel: process.env.LLM_VISION_MODEL ?? 'anthropic/claude-sonnet-5.5',
+
   port: Number(process.env.PORT ?? 3000),
   webRoot: resolve(process.cwd(), 'dist/web'),
 

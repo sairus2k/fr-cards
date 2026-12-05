@@ -1,0 +1,41 @@
+import { config } from '../../lib/config.ts';
+import { claudeCodeExercises } from '../exercises/claude-code.ts';
+import { claudeCodeExplainer } from '../exercises/explain.ts';
+import { openRouterExercises, openRouterExplainer } from '../exercises/openrouter.ts';
+import type { ExerciseGenerator, MistakeExplainer } from '../exercises/types.ts';
+import { claudeCodeGrammar } from '../grammar/claude-code.ts';
+import { openRouterGrammar } from '../grammar/openrouter.ts';
+import type { GrammarExtractor } from '../grammar/types.ts';
+import { claudeCodeOcr } from '../ocr/claude-code.ts';
+import { openRouterOcr } from '../ocr/openrouter.ts';
+import type { OcrProvider } from '../ocr/types.ts';
+
+export interface LlmProviders {
+  ocr: OcrProvider;
+  exercises: ExerciseGenerator;
+  explainer: MistakeExplainer;
+  grammar: GrammarExtractor;
+}
+
+/**
+ * OpenRouter when OPENROUTER_API_KEY is set (the NAS image has no `claude` binary);
+ * LLM_PROVIDER=claude_code keeps the local Claude Code CLI even when a key is present.
+ */
+export function llmProviders(): LlmProviders {
+  const provider = config.llmProvider ?? (config.openrouterApiKey ? 'openrouter' : 'claude_code');
+  if (provider === 'claude_code') {
+    return {
+      ocr: claudeCodeOcr,
+      exercises: claudeCodeExercises,
+      explainer: claudeCodeExplainer,
+      grammar: claudeCodeGrammar,
+    };
+  }
+  if (!config.openrouterApiKey) throw new Error('LLM_PROVIDER=openrouter needs OPENROUTER_API_KEY');
+  return {
+    ocr: openRouterOcr(),
+    exercises: openRouterExercises(),
+    explainer: openRouterExplainer(),
+    grammar: openRouterGrammar(),
+  };
+}

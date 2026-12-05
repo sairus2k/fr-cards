@@ -16,7 +16,7 @@ pnpm dev add -l chat -p noun -g m -s "Le chat dort." -t кот --source "test"
 pnpm dev enrich        # adds audio (and images if REPLICATE_API_TOKEN set)
 pnpm dev push          # uploads to Anki and triggers AnkiWeb sync
 
-# OCR flow (requires `claude` CLI in PATH):
+# OCR flow (needs OPENROUTER_API_KEY, or the `claude` CLI in PATH):
 # --book puts the new cards into the "Français::Vocabulaire::Alter Ego A1" subdeck
 pnpm dev ingest scans/page-42.jpg --book "Alter Ego A1" --source "Alter Ego A1, p.42"
 pnpm dev review        # picks up the most recent batch
