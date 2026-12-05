@@ -24,6 +24,7 @@ import { enrichAndPush } from './finalize.ts';
 import { grammarReviewRoutes } from './grammar-review.ts';
 import { materialsRoutes } from './materials.ts';
 import { type ReviewDeps, reviewRoutes } from './review.ts';
+import { skillTreeRoutes } from './skill-tree.ts';
 import { topicsRoutes } from './topics.ts';
 
 export interface AppOptions {
@@ -79,6 +80,7 @@ export function createApp({
   app.route('/api/grammar-review', grammarReviewRoutes());
   app.route('/api/materials', materialsRoutes(ocr, grammar, articles, transcriber));
   app.route('/api/review', reviewRoutes(review));
+  app.route('/api/skill-tree', skillTreeRoutes());
   app.route('/api/topics', topicsRoutes());
 
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));

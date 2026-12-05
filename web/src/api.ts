@@ -198,3 +198,18 @@ export interface ComprehensionAnswer {
   correct: boolean;
   test: ComprehensionTest;
 }
+
+export interface SkillNode {
+  id: string;
+  title: string;
+  category: string;
+  level: string;
+  state: AspectState;
+  prerequisites: string[];
+  depth: number;
+  isolated: boolean;
+}
+
+export interface SkillTree {
+  nodes: SkillNode[];
+}

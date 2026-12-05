@@ -196,3 +196,99 @@ h2 {
 .actions button.primary {
   width: auto;
 }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  border-radius: 4px;
+  border: 1.5px solid;
+}
+
+.skill-mastered {
+  fill: #dcfce7;
+  background: #dcfce7;
+  stroke: #15803d;
+  border-color: #15803d;
+}
+
+.skill-available {
+  fill: #dbeafe;
+  background: #dbeafe;
+  stroke: var(--accent);
+  border-color: var(--accent);
+}
+
+.skill-locked {
+  fill: #f3f4f6;
+  background: #f3f4f6;
+  stroke: #9ca3af;
+  border-color: #9ca3af;
+}
+
+.zoom-controls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.zoom-controls button {
+  width: 44px;
+  height: 44px;
+  font: inherit;
+  font-size: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.tree-viewport {
+  height: 60dvh;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  touch-action: none;
+  user-select: none;
+}
+
+.tree-viewport .band {
+  fill: #fafafa;
+  stroke: var(--border);
+}
+
+.tree-viewport .band-title {
+  font-size: 13px;
+  font-weight: 600;
+  fill: #374151;
+}
+
+.tree-viewport .edge {
+  fill: none;
+  stroke: #9ca3af;
+  stroke-width: 1.5;
+}
+
+.tree-viewport .node {
+  stroke-width: 1.5;
+}
+
+.tree-viewport .node-title {
+  font-size: 12px;
+  fill: #111827;
+}
+
+.tree-viewport .node-level {
+  font-size: 10px;
+  fill: var(--muted);
+}

@@ -6,6 +6,7 @@ import { ComprehensionTest } from './screens/ComprehensionTest.tsx';
 import { Exercise } from './screens/Exercise.tsx';
 import { Material } from './screens/Material.tsx';
 import { Materials } from './screens/Materials.tsx';
+import { SkillTree } from './screens/SkillTree.tsx';
 import { Topics } from './screens/Topics.tsx';
 import { TopicsReview } from './screens/TopicsReview.tsx';
 import { Words } from './screens/Words.tsx';
@@ -24,6 +25,7 @@ export function App() {
           <Route path="/" element={<Navigate to="/topics" replace />} />
           <Route path="/topics" element={<Topics />} />
           <Route path="/topics/review" element={<TopicsReview />} />
+          <Route path="/skills" element={<SkillTree />} />
           <Route path="/exercise/:aspectId" element={<Exercise />} />
           <Route path="/materials" element={<Materials />} />
           <Route path="/materials/new" element={<AddMaterial />} />

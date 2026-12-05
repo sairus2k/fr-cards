@@ -106,6 +106,8 @@ export function Topics() {
       <Link to="/book">
         {data?.book ? `${data.book.title} · ${data.book.unit_label}` : 'Книга'}
       </Link>
+      {' · '}
+      <Link to="/skills">Дерево навыков</Link>
       {error && <p role="alert">{error}</p>}
       {data &&
         (data.goal ? (
