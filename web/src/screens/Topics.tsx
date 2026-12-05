@@ -62,7 +62,7 @@ function ActiveTopic({ topic }: { topic: TopicView }) {
         <strong>{topic.title}</strong>
         <span className="muted">{topic.status_label}</span>
       </div>
-      <ul className="list">
+      <ul className="list aspects">
         {topic.aspects.map((a) => (
           <li key={a.id}>
             {a.state.kind === 'in_progress' || a.state.kind === 'available' ? (
