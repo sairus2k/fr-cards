@@ -253,3 +253,31 @@ test('a text material shows its stored text, so a transcript stays readable', as
   await page.getByText('Текст материала').click();
   await expect(page.getByText('Bonjour, une baguette.')).toBeVisible();
 });
+
+test('the material hub shows the hard word of the week, and works without one', async ({
+  page,
+}) => {
+  await page.route('**/api/materials/m2', (r) => r.fulfill({ json: processed }));
+  await page.route('**/api/hard-word', (r) =>
+    r.fulfill({
+      json: {
+        uid: 'a',
+        lemma_display: 'la bibliothèque',
+        lapses: 6,
+        hint: 'От греч. biblion. Не путать с la librairie.',
+        pushed: true,
+      },
+    }),
+  );
+  await page.goto('/materials/m2');
+  await expect(page.getByRole('heading', { name: 'Трудное слово недели' })).toBeVisible();
+  await expect(page.getByText('la bibliothèque — 6 ошибок в Anki')).toBeVisible();
+  await expect(page.getByText('Не путать с la librairie.')).toBeVisible();
+  await expect(page.getByText('Подсказка добавлена на оборот карточки.')).toBeVisible();
+
+  await page.unroute('**/api/hard-word');
+  await page.route('**/api/hard-word', (r) => r.fulfill({ json: null }));
+  await page.reload();
+  await expect(page.getByText('14 новых слов · 9 уже в базе, дублей нет')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Трудное слово недели' })).toHaveCount(0);
+});

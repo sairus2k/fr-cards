@@ -16,6 +16,7 @@ import { unavailableTranscriber } from '../adapters/transcribe/openrouter.ts';
 import type { Transcriber } from '../adapters/transcribe/types.ts';
 import { ensureWordAudio } from '../cli/enrich.ts';
 import { getDb } from '../core/db.ts';
+import { latestHardWord } from '../core/hard-word.ts';
 import { booksRoutes } from './books.ts';
 import { comprehensionRoutes } from './comprehension.ts';
 import { exercisesRoutes } from './exercises.ts';
@@ -71,6 +72,7 @@ export function createApp({
     }
   });
 
+  app.get('/api/hard-word', (c) => c.json(latestHardWord()));
   app.route('/api/books', booksRoutes(ocr));
   app.route('/api/comprehension', comprehensionRoutes(comprehension));
   app.route('/api/exercises', exercisesRoutes(exercises, explainer));

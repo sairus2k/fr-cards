@@ -9,6 +9,9 @@ import type { ExerciseGenerator, MistakeExplainer } from '../exercises/types.ts'
 import { claudeCodeGrammar } from '../grammar/claude-code.ts';
 import { openRouterGrammar } from '../grammar/openrouter.ts';
 import type { GrammarExtractor } from '../grammar/types.ts';
+import { claudeCodeHints } from '../hints/claude-code.ts';
+import { openRouterHints } from '../hints/openrouter.ts';
+import type { HintWriter } from '../hints/types.ts';
 import { claudeCodeOcr } from '../ocr/claude-code.ts';
 import { openRouterOcr } from '../ocr/openrouter.ts';
 import type { OcrProvider } from '../ocr/types.ts';
@@ -21,6 +24,7 @@ export interface LlmProviders {
   explainer: MistakeExplainer;
   comprehension: ComprehensionGenerator;
   grammar: GrammarExtractor;
+  hints: HintWriter;
   transcriber: Transcriber;
 }
 
@@ -37,6 +41,7 @@ export function llmProviders(): LlmProviders {
       explainer: claudeCodeExplainer,
       comprehension: claudeCodeComprehension,
       grammar: claudeCodeGrammar,
+      hints: claudeCodeHints,
       transcriber: unavailableTranscriber,
     };
   }
@@ -47,6 +52,7 @@ export function llmProviders(): LlmProviders {
     explainer: openRouterExplainer(),
     comprehension: openRouterComprehension(),
     grammar: openRouterGrammar(),
+    hints: openRouterHints(),
     transcriber: openRouterTranscriber(),
   };
 }

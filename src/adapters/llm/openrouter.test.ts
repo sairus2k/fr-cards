@@ -7,6 +7,7 @@ import { config } from '../../lib/config.ts';
 import { openRouterComprehension } from '../comprehension/openrouter.ts';
 import { openRouterExercises, openRouterExplainer } from '../exercises/openrouter.ts';
 import { openRouterGrammar } from '../grammar/openrouter.ts';
+import { openRouterHints } from '../hints/openrouter.ts';
 import { openRouterOcr } from '../ocr/openrouter.ts';
 import { openRouterTranscriber, unavailableTranscriber } from '../transcribe/openrouter.ts';
 import { llmProviders } from './index.ts';
@@ -277,6 +278,21 @@ describe('OpenRouter providers', () => {
   });
 });
 
+describe('hint writing', () => {
+  it('returns the trimmed text and rejects an empty answer', async () => {
+    const { client } = fakeFetch('  От греч. biblion.  ', '   ');
+    const hints = openRouterHints(client);
+    const req = {
+      lemma_display: 'la bibliothèque',
+      pos: 'noun',
+      translation: null,
+      sentence: null,
+    };
+    expect(await hints.write(req)).toBe('От греч. biblion.');
+    await expect(hints.write(req)).rejects.toThrow();
+  });
+});
+
 describe('llmProviders', () => {
   const saved = { ...config };
   afterEach(() => Object.assign(config, saved));
@@ -287,6 +303,7 @@ describe('llmProviders', () => {
     expect(llmProviders().ocr.id).toBe('openrouter');
     expect(llmProviders().grammar.id).toBe('openrouter');
     expect(llmProviders().comprehension.id).toBe('openrouter');
+    expect(llmProviders().hints.id).toBe('openrouter');
   });
 
   it('keeps Claude Code without a key, or when LLM_PROVIDER asks for it', () => {
@@ -297,6 +314,7 @@ describe('llmProviders', () => {
     config.llmProvider = 'claude_code';
     expect(llmProviders().exercises.id).toBe('claude_code');
     expect(llmProviders().comprehension.id).toBe('claude_code');
+    expect(llmProviders().hints.id).toBe('claude_code');
   });
 
   it('fails early when OpenRouter is requested without a key', () => {

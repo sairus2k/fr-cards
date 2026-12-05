@@ -26,6 +26,13 @@ export interface AddNoteInput {
   };
 }
 
+export interface AnkiCardInfo {
+  cardId: number;
+  /** Id of the note the card belongs to. */
+  note: number;
+  lapses: number;
+}
+
 export class AnkiConnectError extends Error {
   readonly action?: string;
 
@@ -118,6 +125,17 @@ export const anki = {
 
   async findCards(query: string): Promise<number[]> {
     return invoke<number[]>('findCards', { query });
+  },
+
+  async cardsInfo(cards: number[]): Promise<AnkiCardInfo[]> {
+    return invoke<AnkiCardInfo[]>('cardsInfo', { cards });
+  },
+
+  async updateModelTemplates(
+    modelName: string,
+    templates: Record<string, { Front: string; Back: string }>,
+  ): Promise<null> {
+    return invoke<null>('updateModelTemplates', { model: { name: modelName, templates } });
   },
 
   /** Moves cards (not notes) to a deck, creating it if missing; scheduling is kept. */

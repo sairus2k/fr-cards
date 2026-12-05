@@ -21,6 +21,14 @@ export interface Material {
   pages: Page[];
 }
 
+export interface HardWord {
+  uid: string;
+  lemma_display: string;
+  lapses: number;
+  hint: string;
+  pushed: boolean;
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, init);
   const body = await res.json().catch(() => null);

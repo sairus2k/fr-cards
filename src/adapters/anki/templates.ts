@@ -27,6 +27,7 @@ const VOCAB_CSS = `
 .sentence { margin: 16px auto; max-width: 28em; line-height: 1.4; }
 .translation { color: #777; font-size: 16px; margin-top: 12px; }
 img { max-width: 320px; max-height: 320px; border-radius: 8px; }
+.notes { color: #555; font-size: 15px; margin-top: 14px; }
 .meta { color: #999; font-size: 13px; margin-top: 18px; }
 `;
 
@@ -39,6 +40,7 @@ const VOCAB_TEMPLATES = [
 <div class="lemma">{{LemmaDisplay}}</div>
 <div class="sentence">{{Sentence}} {{SentenceAudio}}</div>
 <div class="translation">{{TranslationHint}}</div>
+<div class="notes">{{Notes}}</div>
 <div class="meta">{{PartOfSpeech}}{{#Gender}} · {{Gender}}{{/Gender}} · {{Source}}</div>`,
   },
   {
@@ -49,7 +51,8 @@ const VOCAB_TEMPLATES = [
 <div class="lemma">{{LemmaDisplay}}</div>
 <div>{{Image}}</div>
 <div class="sentence">{{Sentence}} {{SentenceAudio}}</div>
-<div class="translation">{{TranslationHint}}</div>`,
+<div class="translation">{{TranslationHint}}</div>
+<div class="notes">{{Notes}}</div>`,
   },
 ];
 
