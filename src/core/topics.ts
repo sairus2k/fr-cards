@@ -1,4 +1,5 @@
 import { currentBook } from './books.ts';
+import { SESSION_SIZE } from './exercises.ts';
 import { type CefrLevel, listAspectsInDependencyOrder } from './grammar.ts';
 import {
   type AspectState,
@@ -11,6 +12,7 @@ import {
   type TopicStatus,
   topicStatus,
 } from './grammar-progress.ts';
+import { dueRechecks } from './grammar-recheck.ts';
 import { openedAspectSources } from './grammar-review.ts';
 import { parseSource } from './materials.ts';
 
@@ -40,7 +42,7 @@ export interface TopicView {
 export interface TopicsOverview {
   book: { title: string; unit_label: string } | null;
   goal: (GoalSummary & { exam: string; level: CefrLevel; target_date: string }) | null;
-  /** Filled by the recheck rules of TASK-17.15; nothing is due until they exist. */
+  /** The most overdue closed aspect; null when no recheck is due. */
   recheck: { aspect_id: string; topic: string; closed_at: number; tasks: number } | null;
   topics: TopicView[];
 }
@@ -135,7 +137,19 @@ export function getTopicsOverview(now = new Date()): TopicsOverview {
           target_date: goal.targetDate,
         }
       : null,
-    recheck: null,
+    recheck: recheckBanner(catalog, now),
     topics,
+  };
+}
+
+function recheckBanner(catalog: ReturnType<typeof listAspectsInDependencyOrder>, now: Date) {
+  const due = dueRechecks(now)[0];
+  const aspect = due && catalog.find((a) => a.id === due.aspect_id);
+  if (!due || !aspect) return null;
+  return {
+    aspect_id: due.aspect_id,
+    topic: aspect.topic,
+    closed_at: due.closed_at,
+    tasks: SESSION_SIZE,
   };
 }

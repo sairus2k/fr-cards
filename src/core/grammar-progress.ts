@@ -195,7 +195,8 @@ export function closeAspect(aspectId: string, now = new Date()): void {
   getDb()
     .prepare(
       `INSERT INTO grammar_progress (aspect_id, level, closed_at) VALUES (?, ?, ?)
-       ON CONFLICT(aspect_id) DO UPDATE SET level = excluded.level, closed_at = excluded.closed_at`,
+       ON CONFLICT(aspect_id) DO UPDATE SET level = excluded.level, closed_at = excluded.closed_at,
+         rechecks = 0, rechecked_at = NULL`,
     )
     .run(aspectId, ASPECT_LEVELS, now.getTime());
 }

@@ -77,6 +77,13 @@ describe('topics API', () => {
     expect(res.goal.neededPerWeek).toBeGreaterThan(0);
     expect(res.recheck).toBeNull();
 
+    // A week and a bit later the closed aspects are due; a pass pushes the banner away.
+    const { RECHECK_DELAY_MS } = await import('../core/grammar-recheck.ts');
+    const { getTopicsOverview } = await import('../core/topics.ts');
+    const due = getTopicsOverview(new Date(Date.now() + RECHECK_DELAY_MS + 1000)).recheck;
+    expect(due).toMatchObject({ topic: 'Présent', tasks: 6 });
+    expect(['present.base', 'present.progressif']).toContain(due?.aspect_id);
+
     const by = (title: string) => res.topics.find((t: { title: string }) => t.title === title);
     expect(by('Présent')).toMatchObject({
       status: 'closed',

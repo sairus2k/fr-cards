@@ -8,6 +8,7 @@ import {
   requireStartable,
   setAspectLevel,
 } from './grammar-progress.ts';
+import { isRecheckDue } from './grammar-recheck.ts';
 
 export const SESSION_SIZE = 6;
 /** Share of correct answers that passes a level; 0.8 means 5 of 6. */
@@ -41,6 +42,8 @@ export interface SessionView {
   aspect_title: string;
   level: number;
   size: number;
+  /** A check of a closed aspect rather than a step towards closing it. */
+  recheck: boolean;
   status: 'active' | 'passed' | 'failed';
   /** Items answered so far. */
   answered: number;
@@ -76,6 +79,7 @@ interface SessionRow {
   size: number;
   status: 'active' | 'passed' | 'failed';
   correct: number | null;
+  recheck: number;
 }
 
 interface ItemRow {
@@ -119,6 +123,7 @@ function view(row: SessionRow): SessionView {
     aspect_title: aspect?.title ?? row.aspect_id,
     level: row.level,
     size: row.size,
+    recheck: row.recheck === 1,
     status: row.status,
     answered: items.filter((i) => i.correct !== null).length,
     current:
@@ -232,18 +237,22 @@ export async function startSession(
   if (!listAspectsInDependencyOrder().some((a) => a.id === aspectId)) {
     throw new ExerciseError('Unknown aspect', 404);
   }
-  let state: ReturnType<typeof requireStartable>;
-  try {
-    state = requireStartable(aspectId);
-  } catch (err) {
-    throw new ExerciseError((err as Error).message, 409);
+  // A closed aspect is only practised again once its recheck is due, at the top level.
+  const recheck = isRecheckDue(aspectId, now);
+  let level: number = ASPECT_LEVELS;
+  if (!recheck) {
+    try {
+      const state = requireStartable(aspectId);
+      level = state.kind === 'in_progress' ? state.level : 1;
+    } catch (err) {
+      throw new ExerciseError((err as Error).message, 409);
+    }
   }
-  const level = state.kind === 'in_progress' ? state.level : 1;
 
   const open = db
     .prepare(`SELECT * FROM exercise_sessions WHERE aspect_id = ? AND status = 'active'`)
     .get(aspectId) as SessionRow | undefined;
-  if (open && open.level === level) return view(open);
+  if (open && open.level === level && (open.recheck === 1) === recheck) return view(open);
 
   const items = await generateItems(generator, aspectId, level);
   const id = ulid();
@@ -255,9 +264,9 @@ export async function startSession(
       );
     }
     db.prepare(
-      `INSERT INTO exercise_sessions (id, aspect_id, level, size, status, created_at)
-       VALUES (?, ?, ?, ?, 'active', ?)`,
-    ).run(id, aspectId, level, SESSION_SIZE, now.getTime());
+      `INSERT INTO exercise_sessions (id, aspect_id, level, size, status, created_at, recheck)
+       VALUES (?, ?, ?, ?, 'active', ?, ?)`,
+    ).run(id, aspectId, level, SESSION_SIZE, now.getTime(), recheck ? 1 : 0);
     const insert = db.prepare(
       `INSERT INTO exercise_items (session_id, n, sentence, translation, answer, hint, words, key)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -274,14 +283,18 @@ export async function startSession(
         sentenceKey(item),
       );
     });
-    // The aspect counts as started from its first session.
-    setAspectLevel(aspectId, level);
+    // The aspect counts as started from its first session; a recheck leaves it closed.
+    if (!recheck) setAspectLevel(aspectId, level);
   })();
   return getSession(id);
 }
 
 /** Answers the current item; a null answer is «Не знаю» and counts as wrong. */
-export function answerCurrent(sessionId: string, given: string | null): AnswerResult {
+export function answerCurrent(
+  sessionId: string,
+  given: string | null,
+  now = new Date(),
+): AnswerResult {
   const db = getDb();
   const row = sessionRow(sessionId);
   const item = db
@@ -296,12 +309,12 @@ export function answerCurrent(sessionId: string, given: string | null): AnswerRe
     db.prepare(
       'UPDATE exercise_items SET given = ?, correct = ? WHERE session_id = ? AND n = ?',
     ).run(given, correct ? 1 : 0, sessionId, item.n);
-    if (item.n === row.size) finish(row);
+    if (item.n === row.size) finish(row, now);
   })();
   return { correct, expected: item.answer, session: getSession(sessionId) };
 }
 
-function finish(row: SessionRow): void {
+function finish(row: SessionRow, now: Date): void {
   const db = getDb();
   const { n } = db
     .prepare('SELECT count(*) AS n FROM exercise_items WHERE session_id = ? AND correct = 1')
@@ -312,7 +325,28 @@ function finish(row: SessionRow): void {
     n,
     row.id,
   );
+  if (row.recheck === 1) {
+    finishRecheck(row.aspect_id, passed, now);
+    return;
+  }
   if (!passed) return;
   if (row.level >= ASPECT_LEVELS) closeAspect(row.aspect_id);
   else setAspectLevel(row.aspect_id, row.level + 1);
+}
+
+/**
+ * A passed recheck pushes the next one further out. A failed one means the grammar has decayed:
+ * the aspect reopens at the top level, so it stops counting as closed until one more pass.
+ */
+function finishRecheck(aspectId: string, passed: boolean, now: Date): void {
+  const db = getDb();
+  if (passed) {
+    db.prepare(
+      'UPDATE grammar_progress SET rechecks = rechecks + 1, rechecked_at = ? WHERE aspect_id = ?',
+    ).run(now.getTime(), aspectId);
+  } else {
+    db.prepare(
+      'UPDATE grammar_progress SET closed_at = NULL, rechecks = 0, rechecked_at = NULL WHERE aspect_id = ?',
+    ).run(aspectId);
+  }
 }

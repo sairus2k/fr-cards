@@ -226,3 +226,75 @@ describe('sessions', () => {
     expect(() => answerCurrent(s.id, 'avons')).toThrow('already over');
   });
 });
+
+describe('rechecks', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const t0 = new Date('2027-01-01T00:00:00Z');
+  const later = (days: number) => new Date(t0.getTime() + days * DAY);
+
+  async function closed() {
+    const h = await setup();
+    h.closeAspect(ASPECT, t0);
+    return h;
+  }
+
+  async function play(
+    h: Awaited<ReturnType<typeof setup>>,
+    now: Date,
+    right: number,
+  ): Promise<ReturnType<typeof h.getSession>> {
+    const s = await h.startSession(ASPECT, generator([items(6)]), now);
+    let last = s;
+    for (let i = 0; i < 6; i++)
+      last = h.answerCurrent(s.id, i < right ? 'avons' : 'x', now).session;
+    return last;
+  }
+
+  it('is due after the named delay and not before', async () => {
+    const { RECHECK_DELAY_MS, dueRechecks } = await import('./grammar-recheck.ts');
+    await closed();
+    expect(RECHECK_DELAY_MS).toBe(7 * DAY);
+    expect(dueRechecks(later(6.9))).toEqual([]);
+    expect(dueRechecks(later(7))).toEqual([
+      { aspect_id: ASPECT, closed_at: t0.getTime(), due_at: later(7).getTime() },
+    ]);
+  });
+
+  it('refuses a closed aspect before its recheck is due', async () => {
+    const h = await closed();
+    await expect(h.startSession(ASPECT, generator([items(6)]), later(3))).rejects.toThrow(
+      'not available (closed)',
+    );
+  });
+
+  it('runs on new sentences at the top level and leaves the aspect closed meanwhile', async () => {
+    const h = await closed();
+    const s = await h.startSession(ASPECT, generator([items(6)]), later(8));
+    expect(s).toMatchObject({ recheck: true, level: 3 });
+    expect(h.getAspectStates().get(ASPECT)).toEqual({ kind: 'closed' });
+  });
+
+  it('schedules the next recheck later than the last one after a pass', async () => {
+    const h = await closed();
+    const { dueRechecks, recheckDueAt } = await import('./grammar-recheck.ts');
+    const now = later(8);
+    const done = await play(h, now, 6);
+    expect(done.result).toMatchObject({ passed: true, aspect_level: 'closed' });
+    expect(dueRechecks(later(20))).toEqual([]);
+    const second = recheckDueAt(t0.getTime(), 1, now.getTime());
+    expect(second - now.getTime()).toBeGreaterThan(7 * DAY);
+    expect(dueRechecks(new Date(second))).toHaveLength(1);
+  });
+
+  it('reopens the aspect at the top level after a failed recheck', async () => {
+    const h = await closed();
+    const done = await play(h, later(8), 2);
+    expect(done.result).toMatchObject({ passed: false, aspect_level: 3 });
+    expect(h.getAspectStates().get(ASPECT)).toEqual({ kind: 'in_progress', level: 3 });
+    const { dueRechecks } = await import('./grammar-recheck.ts');
+    expect(dueRechecks(later(400))).toEqual([]);
+    // One passing session at level 3 closes it again, with a fresh schedule.
+    const again = await play(h, later(9), 6);
+    expect(again).toMatchObject({ recheck: false, result: { aspect_level: 'closed' } });
+  });
+});
