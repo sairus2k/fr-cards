@@ -230,3 +230,14 @@ test('an audio file is transcribed, the transcript is shown and processed as tex
     text: 'Bonjour, une baguette.',
   });
 });
+
+test('a text material shows its stored text, so a transcript stays readable', async ({ page }) => {
+  await page.route('**/api/materials/a1', (r) =>
+    r.fulfill({
+      json: { ...processed, id: 'a1', kind: 'text', text: 'Bonjour, une baguette.', pages: [] },
+    }),
+  );
+  await page.goto('/materials/a1');
+  await page.getByText('Текст материала').click();
+  await expect(page.getByText('Bonjour, une baguette.')).toBeVisible();
+});

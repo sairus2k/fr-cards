@@ -38,6 +38,12 @@ export function Material() {
               ))}
             </ul>
           )}
+          {material.kind === 'text' && material.text && (
+            <details>
+              <summary>Текст материала</summary>
+              <p style={{ whiteSpace: 'pre-wrap' }}>{material.text}</p>
+            </details>
+          )}
           <Link to="/materials/new" className="button">
             Добавить
           </Link>

@@ -8,6 +8,7 @@ export interface Page {
 export interface Material {
   id: string;
   kind: 'text' | 'photo';
+  text: string | null;
   source: string;
   status: 'draft' | 'processed';
   new_words: number | null;
