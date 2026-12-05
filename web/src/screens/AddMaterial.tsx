@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api, type Material, type Page, postJson } from '../api.ts';
 
-type Mode = 'text' | 'photo';
+type Mode = 'text' | 'photo' | 'link';
+
+const MODE_LABEL: Record<Mode, string> = { text: 'Текст', photo: 'Фото', link: 'Ссылка' };
 
 const PAGE_LABEL: Record<Page['status'], string> = {
   recognized: 'распознана',
@@ -21,6 +23,8 @@ export function AddMaterial() {
   const [mode, setMode] = useState<Mode>('text');
   const [source, setSource] = useState('');
   const [text, setText] = useState('');
+  const [url, setUrl] = useState('');
+  const [article, setArticle] = useState<{ title: string; text: string } | null>(null);
   const [options, setOptions] = useState({ cards: true, test: true, grammar: false });
   const [material, setMaterial] = useState<Material | null>(null);
   const [pages, setPages] = useState<Page[]>([]);
@@ -73,12 +77,25 @@ export function AddMaterial() {
       setPages((prev) => prev.map((p) => (p.n === n ? page : p)));
     });
 
+  // The page title becomes the source; the learner can still edit it before processing.
+  const loadLink = () =>
+    run(async () => {
+      const loaded = await postJson<{ title: string; text: string }>('/materials/link', { url });
+      setArticle(loaded);
+      setSource(loaded.title);
+    });
+
   const submit = () =>
     run(async () => {
       const m =
-        mode === 'text'
-          ? await postJson<Material>('/materials', { kind: 'text', source, text, options })
-          : await ensureMaterial();
+        mode === 'photo'
+          ? await ensureMaterial()
+          : await postJson<Material>('/materials', {
+              kind: 'text',
+              source,
+              text: mode === 'text' ? text : article?.text,
+              options,
+            });
       setDone(await postJson<Material>(`/materials/${m.id}/process`));
     });
 
@@ -99,7 +116,8 @@ export function AddMaterial() {
     );
   }
 
-  const ready = mode === 'text' ? text.trim() !== '' : pages.length > 0;
+  const ready =
+    mode === 'text' ? text.trim() !== '' : mode === 'link' ? article !== null : pages.length > 0;
   const allRecognized = pages.every((p) => p.status === 'recognized');
   const canSubmit = !busy && source.trim() !== '' && ready && allRecognized;
 
@@ -107,7 +125,7 @@ export function AddMaterial() {
     <>
       <h1>Новый материал</h1>
       <div className="toggle">
-        {(['text', 'photo'] as const).map((m) => (
+        {(['text', 'photo', 'link'] as const).map((m) => (
           <button
             key={m}
             type="button"
@@ -116,7 +134,7 @@ export function AddMaterial() {
             disabled={material !== null && m !== mode}
             onClick={() => setMode(m)}
           >
-            {m === 'text' ? 'Текст' : 'Фото'}
+            {MODE_LABEL[m]}
           </button>
         ))}
       </div>
@@ -126,6 +144,27 @@ export function AddMaterial() {
           Текст
           <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
+      ) : mode === 'link' ? (
+        <>
+          <label className="field">
+            Адрес статьи
+            <input
+              type="url"
+              value={url}
+              placeholder="https://"
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setArticle(null);
+              }}
+            />
+          </label>
+          <button type="button" disabled={busy || url.trim() === ''} onClick={loadLink}>
+            Загрузить
+          </button>
+          {article && (
+            <p className="muted">Текст загружен: {article.text.split(/\s+/).length} слов.</p>
+          )}
+        </>
       ) : (
         <>
           <ul className="list">

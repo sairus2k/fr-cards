@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
+import { httpArticleFetcher } from '../adapters/article/http.ts';
+import type { ArticleFetcher } from '../adapters/article/types.ts';
 import { claudeCodeExercises } from '../adapters/exercises/claude-code.ts';
 import { claudeCodeExplainer } from '../adapters/exercises/explain.ts';
 import type { ExerciseGenerator, MistakeExplainer } from '../adapters/exercises/types.ts';
@@ -29,6 +31,8 @@ export interface AppOptions {
   explainer?: MistakeExplainer;
   /** Finds grammar in materials; replaced in tests. */
   grammar?: GrammarExtractor;
+  /** Downloads pages for link materials; replaced in tests. */
+  articles?: ArticleFetcher;
   /** Enriches and pushes accepted cards, and fetches word audio; replaced in tests. */
   review?: ReviewDeps;
 }
@@ -40,6 +44,7 @@ export function createApp({
   exercises = claudeCodeExercises,
   explainer = claudeCodeExplainer,
   grammar = claudeCodeGrammar,
+  articles = httpArticleFetcher,
   review = { finalize: enrichAndPush, wordAudio: ensureWordAudio },
 }: AppOptions = {}): Hono {
   const app = new Hono();
@@ -58,7 +63,7 @@ export function createApp({
   app.route('/api/books', booksRoutes(ocr));
   app.route('/api/exercises', exercisesRoutes(exercises, explainer));
   app.route('/api/grammar-review', grammarReviewRoutes());
-  app.route('/api/materials', materialsRoutes(ocr, grammar));
+  app.route('/api/materials', materialsRoutes(ocr, grammar, articles));
   app.route('/api/review', reviewRoutes(review));
   app.route('/api/topics', topicsRoutes());
 

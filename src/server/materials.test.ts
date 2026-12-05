@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ArticleFetcher } from '../adapters/article/types.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
 import type { Candidate } from '../core/schema.ts';
 
@@ -58,13 +59,17 @@ function fakeOcr(): FakeOcr {
   return ocr;
 }
 
-async function setup(ocr: OcrProvider = fakeOcr()) {
+async function setup(
+  ocr: OcrProvider = fakeOcr(),
+  articles: ArticleFetcher = { fetch: async () => ({ html: '' }) },
+) {
   const db = await import('../core/db.ts');
   db.migrate();
   const { createApp } = await import('./app.ts');
   const app = createApp({
     ocr,
     grammar: { id: 'fake', extract: async () => [] },
+    articles,
   });
   // Untyped on purpose: tests assert on the shape of whatever the API returned.
   // biome-ignore lint/suspicious/noExplicitAny: see above
@@ -259,6 +264,78 @@ describe('materials API', () => {
     });
     expect((await json(await app.request('/api/materials/defaults'))).body).toEqual({
       source: 'Édito A1 · Unité 9',
+    });
+  });
+
+  describe('link', () => {
+    const page = (body: string, head = '<title>Le pain — Le Monde</title>') =>
+      `<html><head>${head}<script>var x = "<p>nope</p>";</script></head><body><nav><p>Menu</p></nav>${body}<footer><p>Contact</p></footer></body></html>`;
+    const ARTICLE =
+      '<article><h1>Le pain</h1><p>Chaque matin, Marie va &agrave; la boulangerie&nbsp;: elle ach&egrave;te une baguette.</p><p>&laquo; Bonjour ! &raquo; dit-elle.</p></article>';
+    const fetcherOf = (html: string, urls: string[] = []): ArticleFetcher => ({
+      fetch: async (url) => {
+        urls.push(url);
+        return { html };
+      },
+    });
+
+    it('extracts the main text and the title, and the text then goes through the text pipeline', async () => {
+      const ocr = fakeOcr();
+      ocr.words = [word('baguette', { gender: 'f' })];
+      const urls: string[] = [];
+      const { json, post } = await setup(ocr, fetcherOf(page(ARTICLE), urls));
+
+      const res = await json(await post('/api/materials/link', { url: 'https://example.fr/pain' }));
+      expect(urls).toEqual(['https://example.fr/pain']);
+      expect(res.status).toBe(200);
+      expect(res.body.title).toBe('Le pain — Le Monde');
+      expect(res.body.text).toContain(
+        'Chaque matin, Marie va à la boulangerie : elle achète une baguette.',
+      );
+      expect(res.body.text).toContain('« Bonjour ! » dit-elle.');
+      expect(res.body.text).not.toMatch(/Menu|Contact|nope/);
+
+      const created = await json(
+        await post('/api/materials', {
+          kind: 'text',
+          source: res.body.title,
+          text: res.body.text,
+          options: ALL,
+        }),
+      );
+      const done = await json(await post(`/api/materials/${created.body.id}/process`, {}));
+      expect(done.body).toMatchObject({ source: 'Le pain — Le Monde', new_words: 1 });
+      expect(ocr.extractedTexts[0]).toBe(res.body.text);
+    });
+
+    it('gives a clear error and creates no material for a page without text', async () => {
+      const { json, post, app } = await setup(
+        fakeOcr(),
+        fetcherOf(page('<div><img src="a.jpg"></div><p>Court.</p>')),
+      );
+      const before = (await json(await app.request('/api/materials'))).body.length;
+      const res = await json(await post('/api/materials/link', { url: 'https://example.fr/vide' }));
+      expect(res.status).toBe(422);
+      expect(res.body.error).toBe('No article text found on this page');
+      expect((await json(await app.request('/api/materials'))).body.length).toBe(before);
+    });
+
+    it('rejects invalid links and reports fetch failures', async () => {
+      const failing: ArticleFetcher = {
+        fetch: async () => {
+          throw new Error('The page answered 404');
+        },
+      };
+      const { json, post } = await setup(fakeOcr(), failing);
+      expect((await json(await post('/api/materials/link', { url: 'not a url' }))).status).toBe(
+        422,
+      );
+      expect(
+        (await json(await post('/api/materials/link', { url: 'file:///etc/passwd' }))).status,
+      ).toBe(422);
+      const res = await json(await post('/api/materials/link', { url: 'https://example.fr/x' }));
+      expect(res.status).toBe(502);
+      expect(res.body.error).toBe('Could not load the page: The page answered 404');
     });
   });
 });

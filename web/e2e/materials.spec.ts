@@ -145,3 +145,47 @@ test('the material hub counts its grammar topics and opens their review', async 
     '/topics/review?material=m2',
   );
 });
+
+test('a link fills the source with the page title, and a page without text shows the error', async ({
+  page,
+}) => {
+  let created = '';
+  let loads = 0;
+  await page.route('**/api/materials/defaults', (r) =>
+    r.fulfill({ json: { source: 'Édito A1 · Unité 4' } }),
+  );
+  await page.route('**/api/materials/link', (r) => {
+    loads++;
+    return loads === 1
+      ? r.fulfill({ status: 422, json: { error: 'No article text found on this page' } })
+      : r.fulfill({ json: { title: 'Le pain — Le Monde', text: 'Chaque matin, Marie va.' } });
+  });
+  await page.route('**/api/materials', (r) => {
+    created = r.request().postData() ?? '';
+    return r.fulfill({ status: 201, json: { ...material, id: 'l1', kind: 'text' } });
+  });
+  await page.route('**/api/materials/l1/process', (r) =>
+    r.fulfill({
+      json: { ...material, id: 'l1', status: 'processed', new_words: 3, existing_words: 1 },
+    }),
+  );
+
+  await page.goto('/materials/new');
+  await page.getByRole('button', { name: 'Ссылка' }).click();
+  await page.getByLabel('Адрес статьи').fill('https://example.fr/pain');
+  await page.getByRole('button', { name: 'Загрузить' }).click();
+  await expect(page.getByRole('alert')).toHaveText('No article text found on this page');
+  await expect(page.getByRole('button', { name: 'Обработать' })).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Загрузить' }).click();
+  await expect(page.getByText('Текст загружен')).toBeVisible();
+  await expect(page.getByLabel('Источник')).toHaveValue('Le pain — Le Monde');
+  await page.getByLabel('Источник').fill('Le Monde · pain');
+  await page.getByRole('button', { name: 'Обработать' }).click();
+  await expect(page.getByText('3 новых слов · 1 уже в базе, дублей нет')).toBeVisible();
+  expect(JSON.parse(created)).toMatchObject({
+    kind: 'text',
+    source: 'Le Monde · pain',
+    text: 'Chaque matin, Marie va.',
+  });
+});

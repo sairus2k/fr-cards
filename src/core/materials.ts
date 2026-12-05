@@ -1,6 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { ulid } from 'ulid';
+import { extractArticle } from '../adapters/article/extract.ts';
+import type { ArticleFetcher } from '../adapters/article/types.ts';
 import type { GrammarExtractor } from '../adapters/grammar/types.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
 import { resolveMediaPath, toMediaPath } from '../lib/cache.ts';
@@ -334,4 +336,31 @@ export async function processMaterial(
     saveFindings(id, findings);
   })();
   return getMaterial(id);
+}
+
+export interface LinkArticle {
+  title: string;
+  text: string;
+}
+
+/** Fetches the page and returns its main text; nothing is stored, so a page without text creates no material. */
+export async function readLink(url: string, fetcher: ArticleFetcher): Promise<LinkArticle> {
+  let parsed: URL;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    throw new MaterialError('Invalid link', 422);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new MaterialError('Only http and https links', 422);
+  }
+  let html: string;
+  try {
+    ({ html } = await fetcher.fetch(parsed.href));
+  } catch (err) {
+    throw new MaterialError(`Could not load the page: ${(err as Error).message}`, 502);
+  }
+  const article = extractArticle(html);
+  if (!article) throw new MaterialError('No article text found on this page', 422);
+  return article;
 }

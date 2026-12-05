@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import type { ArticleFetcher } from '../adapters/article/types.ts';
 import type { GrammarExtractor } from '../adapters/grammar/types.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
 import {
@@ -10,6 +11,7 @@ import {
   listMaterials,
   MaterialError,
   processMaterial,
+  readLink,
   retryPage,
 } from '../core/materials.ts';
 
@@ -20,7 +22,11 @@ const CreateBody = z.object({
   options: z.object({ cards: z.boolean(), test: z.boolean(), grammar: z.boolean() }),
 });
 
-export function materialsRoutes(ocr: OcrProvider, grammar: GrammarExtractor): Hono {
+export function materialsRoutes(
+  ocr: OcrProvider,
+  grammar: GrammarExtractor,
+  articles: ArticleFetcher,
+): Hono {
   const app = new Hono();
 
   app.onError((err, c) => {
@@ -31,6 +37,12 @@ export function materialsRoutes(ocr: OcrProvider, grammar: GrammarExtractor): Ho
   app.get('/', (c) => c.json(listMaterials()));
   app.get('/defaults', (c) => c.json({ source: defaultSource() }));
   app.get('/:id', (c) => c.json(getMaterial(c.req.param('id'))));
+
+  app.post('/link', async (c) => {
+    const body = z.object({ url: z.string() }).safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: 'Invalid link' }, 422);
+    return c.json(await readLink(body.data.url, articles));
+  });
 
   app.post('/', async (c) => {
     const body = CreateBody.safeParse(await c.req.json().catch(() => null));
