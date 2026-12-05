@@ -15,6 +15,7 @@ export interface Material {
   existing_words: number | null;
   pending_cards: number;
   pending_grammar: number;
+  test: { id: string; status: 'active' | 'done'; size: number; correct: number | null } | null;
   created_at: number;
   options: { cards: boolean; test: boolean; grammar: boolean };
   pages: Page[];
@@ -48,6 +49,7 @@ export interface BookUnit {
     grammar_topics: number;
     grammar_material: string | null;
     tests: number;
+    test_material: string | null;
   };
 }
 
@@ -161,4 +163,30 @@ export interface Finding {
 export interface GrammarReview {
   material: { id: string; source: string } | null;
   items: Finding[];
+}
+
+export interface ComprehensionQuestion {
+  n: number;
+  question: string;
+  options: string[];
+  given: number | null;
+  answer: number | null;
+  correct: boolean | null;
+  quote: string | null;
+  page: number | null;
+}
+
+export interface ComprehensionTest {
+  id: string;
+  material_id: string;
+  size: number;
+  status: 'active' | 'done';
+  answered: number;
+  correct: number | null;
+  questions: ComprehensionQuestion[];
+}
+
+export interface ComprehensionAnswer {
+  correct: boolean;
+  test: ComprehensionTest;
 }

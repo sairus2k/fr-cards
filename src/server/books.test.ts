@@ -154,7 +154,7 @@ describe('books API', () => {
   });
 
   it('counts waiting words, tests and grammar materials of the current unit only', async () => {
-    const { json, post, db } = await setup();
+    const { app, json, post, db } = await setup();
     const { buildUid } = await import('../core/card.ts');
     const book = (await json(await post('/api/books', { title: 'Counts', text: 'x' }))).body;
     const addWord = (lemma: string, source: string, status = 'pending') => {
@@ -194,9 +194,20 @@ describe('books API', () => {
       grammar_topics: 1,
       grammar_material: expect.any(String),
       tests: 1,
+      test_material: expect.any(String),
     });
     expect(first.body.units[0].pending).toBeUndefined();
     expect(first.body.units[2].pending).toBeUndefined();
+
+    // A finished test no longer waits.
+    db.getDb()
+      .prepare(
+        `INSERT INTO comprehension_tests (id, material_id, size, status, correct, created_at)
+         VALUES ('t1', ?, 6, 'done', 5, 1)`,
+      )
+      .run(first.body.units[1].pending.test_material);
+    const second = await json(await app.request(`/api/books/current`));
+    expect(second.body.units[1].pending).toMatchObject({ tests: 0, test_material: null });
   });
 
   it('reports aspects planned only for a future unit as later, with the unit where they open', async () => {

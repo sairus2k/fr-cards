@@ -71,8 +71,14 @@ export function Material() {
                 )}
                 {material.options.test && (
                   <li>
-                    <strong>Тест на понимание</strong>
-                    <div className="muted">по запросу</div>
+                    <Link to={`/materials/${material.id}/test`}>Тест на понимание</Link>
+                    <div className="muted">
+                      {material.test?.status === 'done'
+                        ? `${material.test.correct} из ${material.test.size} верно`
+                        : material.test
+                          ? 'тест начат, не завершён'
+                          : '6 вопросов по тексту'}
+                    </div>
                   </li>
                 )}
                 {material.options.grammar && (

@@ -1,4 +1,7 @@
 import { config } from '../../lib/config.ts';
+import { claudeCodeComprehension } from '../comprehension/claude-code.ts';
+import { openRouterComprehension } from '../comprehension/openrouter.ts';
+import type { ComprehensionGenerator } from '../comprehension/types.ts';
 import { claudeCodeExercises } from '../exercises/claude-code.ts';
 import { claudeCodeExplainer } from '../exercises/explain.ts';
 import { openRouterExercises, openRouterExplainer } from '../exercises/openrouter.ts';
@@ -16,6 +19,7 @@ export interface LlmProviders {
   ocr: OcrProvider;
   exercises: ExerciseGenerator;
   explainer: MistakeExplainer;
+  comprehension: ComprehensionGenerator;
   grammar: GrammarExtractor;
   transcriber: Transcriber;
 }
@@ -31,6 +35,7 @@ export function llmProviders(): LlmProviders {
       ocr: claudeCodeOcr,
       exercises: claudeCodeExercises,
       explainer: claudeCodeExplainer,
+      comprehension: claudeCodeComprehension,
       grammar: claudeCodeGrammar,
       transcriber: unavailableTranscriber,
     };
@@ -40,6 +45,7 @@ export function llmProviders(): LlmProviders {
     ocr: openRouterOcr(),
     exercises: openRouterExercises(),
     explainer: openRouterExplainer(),
+    comprehension: openRouterComprehension(),
     grammar: openRouterGrammar(),
     transcriber: openRouterTranscriber(),
   };

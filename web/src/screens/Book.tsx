@@ -101,9 +101,15 @@ export function Book() {
                     </dd>
                     <dt>Тексты</dt>
                     <dd>
-                      <Link to="/materials">
+                      <Link
+                        to={
+                          u.pending.test_material
+                            ? `/materials/${u.pending.test_material}/test`
+                            : '/materials'
+                        }
+                      >
                         {u.pending.tests} {plural(u.pending.tests, 'тест', 'теста', 'тестов')} на
-                        понимание по запросу
+                        понимание
                       </Link>
                     </dd>
                   </dl>

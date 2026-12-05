@@ -28,6 +28,14 @@ export interface MaterialPage {
   error: string | null;
 }
 
+/** The comprehension test of a material, once it has been built. */
+export interface MaterialTest {
+  id: string;
+  status: 'active' | 'done';
+  size: number;
+  correct: number | null;
+}
+
 export interface Material {
   id: string;
   kind: 'text' | 'photo';
@@ -43,6 +51,7 @@ export interface Material {
   pending_cards: number;
   /** Grammar findings of this material that still wait for a review decision. */
   pending_grammar: number;
+  test: MaterialTest | null;
   created_at: number;
   processed_at: number | null;
   pages: MaterialPage[];
@@ -101,6 +110,9 @@ function toMaterial(row: MaterialRow): Material {
       'SELECT COUNT(*) AS pending FROM material_cards WHERE material_id = ? AND decision IS NULL',
     )
     .get(row.id) as { pending: number };
+  const test = getDb()
+    .prepare('SELECT id, status, size, correct FROM comprehension_tests WHERE material_id = ?')
+    .get(row.id) as MaterialTest | undefined;
   return {
     id: row.id,
     kind: row.kind,
@@ -118,6 +130,7 @@ function toMaterial(row: MaterialRow): Material {
     existing_words: row.existing_words,
     pending_cards: pending,
     pending_grammar: pendingFindings(row.id),
+    test: test ?? null,
     created_at: row.created_at,
     processed_at: row.processed_at,
     pages,

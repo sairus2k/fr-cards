@@ -25,6 +25,8 @@ export interface BookUnit {
     /** The material to open the grammar review on, when there are findings. */
     grammar_material: string | null;
     tests: number;
+    /** The oldest material whose test is still to take. */
+    test_material: string | null;
   };
 }
 
@@ -152,12 +154,15 @@ function pendingWork(bookTitle: string, label: string): NonNullable<BookUnit['pe
          AND (s.source = @prefix OR substr(s.source, 1, length(@prefix) + 1) = @prefix || ',')`,
     )
     .get({ prefix }) as { words: number };
-  const { tests } = db
+  // A test waits until it is finished; one that was never opened counts too.
+  const tests = db
     .prepare(
-      `SELECT COUNT(*) AS tests FROM materials
-       WHERE status = 'processed' AND want_test = 1 AND book = ? AND book_unit = ?`,
+      `SELECT COUNT(*) AS tests, MIN(m.created_at || m.id) AS first, m.id
+       FROM materials m LEFT JOIN comprehension_tests t ON t.material_id = m.id
+       WHERE m.status = 'processed' AND m.want_test = 1 AND m.book = ? AND m.book_unit = ?
+         AND (t.status IS NULL OR t.status = 'active')`,
     )
-    .get(bookTitle, label) as { tests: number };
+    .get(bookTitle, label) as { tests: number; first: string | null; id: string | null };
   const grammar = db
     .prepare(
       `SELECT COUNT(*) AS topics, MIN(m.created_at || m.id) AS first, m.id
@@ -169,7 +174,8 @@ function pendingWork(bookTitle: string, label: string): NonNullable<BookUnit['pe
     words,
     grammar_topics: grammar.topics,
     grammar_material: grammar.topics > 0 ? grammar.id : null,
-    tests,
+    tests: tests.tests,
+    test_material: tests.tests > 0 ? tests.id : null,
   };
 }
 

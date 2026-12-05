@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { config } from '../../lib/config.ts';
+import { openRouterComprehension } from '../comprehension/openrouter.ts';
 import { openRouterExercises, openRouterExplainer } from '../exercises/openrouter.ts';
 import { openRouterGrammar } from '../grammar/openrouter.ts';
 import { openRouterOcr } from '../ocr/openrouter.ts';
@@ -214,6 +215,21 @@ describe('OpenRouter providers', () => {
     await expect(grammar.extract(req)).rejects.toThrow();
   });
 
+  it('comprehension generation returns validated questions and rejects a bad answer index', async () => {
+    const question = {
+      question: 'Où ?',
+      options: ['À Lyon', 'À Nice'],
+      quote: 'Elle habite à Lyon.',
+    };
+    const { client } = fakeFetch(
+      JSON.stringify({ items: [{ ...question, answer: 0 }] }),
+      JSON.stringify({ items: [{ ...question, answer: 2 }] }),
+    );
+    const gen = openRouterComprehension(client);
+    expect(await gen.generate({ text: 'Elle habite à Lyon.', count: 1 })).toHaveLength(1);
+    await expect(gen.generate({ text: 'x', count: 1 })).rejects.toThrow();
+  });
+
   it('exercise generation returns validated items and rejects a missing gap', async () => {
     const item = {
       translation: 'Мы живём здесь.',
@@ -270,6 +286,7 @@ describe('llmProviders', () => {
     config.llmProvider = undefined;
     expect(llmProviders().ocr.id).toBe('openrouter');
     expect(llmProviders().grammar.id).toBe('openrouter');
+    expect(llmProviders().comprehension.id).toBe('openrouter');
   });
 
   it('keeps Claude Code without a key, or when LLM_PROVIDER asks for it', () => {
@@ -279,6 +296,7 @@ describe('llmProviders', () => {
     config.openrouterApiKey = 'k';
     config.llmProvider = 'claude_code';
     expect(llmProviders().exercises.id).toBe('claude_code');
+    expect(llmProviders().comprehension.id).toBe('claude_code');
   });
 
   it('fails early when OpenRouter is requested without a key', () => {

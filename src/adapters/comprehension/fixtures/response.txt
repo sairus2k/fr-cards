@@ -1,0 +1,9 @@
+Voici les questions demandées :
+[
+  {"question": "Où habite Marie ?", "options": ["À Paris", "À Lyon", "À Nice"], "answer": 1, "quote": "Marie habite à Lyon avec son frère."},
+  {"question": "Que fait son frère ?", "options": ["Il est professeur", "Il est boulanger", "Il est étudiant"], "answer": 1, "quote": "Son frère est boulanger."},
+  {"question": "Quand Marie achète-t-elle du pain ?", "options": ["Le soir", "Le matin", "Le dimanche"], "answer": 1, "quote": "Chaque matin, Marie achète du pain à la boulangerie."},
+  {"question": "Que mange Marie à midi ?", "options": ["Une salade", "Du poisson", "Une pizza"], "answer": 0, "quote": "À midi, elle mange une salade."},
+  {"question": "Où va-t-elle l'après-midi ?", "options": ["Au parc", "Au cinéma", "À l'école"], "answer": 0, "quote": "L'après-midi, elle va au parc."},
+  {"question": "Qui dîne avec Marie ?", "options": ["Son frère", "Son père", "Sa sœur"], "answer": 0, "quote": "Le soir, elle dîne avec son frère."}
+]

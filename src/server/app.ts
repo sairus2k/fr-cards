@@ -3,6 +3,8 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { httpArticleFetcher } from '../adapters/article/http.ts';
 import type { ArticleFetcher } from '../adapters/article/types.ts';
+import { claudeCodeComprehension } from '../adapters/comprehension/claude-code.ts';
+import type { ComprehensionGenerator } from '../adapters/comprehension/types.ts';
 import { claudeCodeExercises } from '../adapters/exercises/claude-code.ts';
 import { claudeCodeExplainer } from '../adapters/exercises/explain.ts';
 import type { ExerciseGenerator, MistakeExplainer } from '../adapters/exercises/types.ts';
@@ -15,6 +17,7 @@ import type { Transcriber } from '../adapters/transcribe/types.ts';
 import { ensureWordAudio } from '../cli/enrich.ts';
 import { getDb } from '../core/db.ts';
 import { booksRoutes } from './books.ts';
+import { comprehensionRoutes } from './comprehension.ts';
 import { exercisesRoutes } from './exercises.ts';
 import { enrichAndPush } from './finalize.ts';
 import { grammarReviewRoutes } from './grammar-review.ts';
@@ -31,6 +34,8 @@ export interface AppOptions {
   exercises?: ExerciseGenerator;
   /** Groups an exercise session's mistakes by cause; replaced in tests. */
   explainer?: MistakeExplainer;
+  /** Writes comprehension tests for materials; replaced in tests. */
+  comprehension?: ComprehensionGenerator;
   /** Finds grammar in materials; replaced in tests. */
   grammar?: GrammarExtractor;
   /** Downloads pages for link materials; replaced in tests. */
@@ -47,6 +52,7 @@ export function createApp({
   ocr = claudeCodeOcr,
   exercises = claudeCodeExercises,
   explainer = claudeCodeExplainer,
+  comprehension = claudeCodeComprehension,
   grammar = claudeCodeGrammar,
   articles = httpArticleFetcher,
   transcriber = unavailableTranscriber,
@@ -66,6 +72,7 @@ export function createApp({
   });
 
   app.route('/api/books', booksRoutes(ocr));
+  app.route('/api/comprehension', comprehensionRoutes(comprehension));
   app.route('/api/exercises', exercisesRoutes(exercises, explainer));
   app.route('/api/grammar-review', grammarReviewRoutes());
   app.route('/api/materials', materialsRoutes(ocr, grammar, articles, transcriber));

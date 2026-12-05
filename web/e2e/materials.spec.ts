@@ -103,6 +103,7 @@ const processed = {
   existing_words: 9,
   pending_cards: 12,
   pending_grammar: 0,
+  test: null,
   created_at: Date.now(),
   pages: [
     { n: 1, status: 'recognized', text: 'x', error: null },
@@ -123,12 +124,23 @@ test('the materials list opens a material with its pending work', async ({ page 
   await expect(page.getByText('14 новых слов · 9 уже в базе, дублей нет')).toBeVisible();
   await expect(page.getByText('12 слов ждут ревью')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Карточки Anki' })).toHaveAttribute('href', '/words');
-  await expect(page.getByText('Тест на понимание')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Тест на понимание' })).toHaveAttribute(
+    'href',
+    '/materials/m2/test',
+  );
+  await expect(page.getByText('6 вопросов по тексту')).toBeVisible();
   // The grammar option was not chosen, so its action is not offered.
   await expect(page.getByRole('link', { name: 'Грамматика' })).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Добавить' }).click();
   await expect(page).toHaveURL(/\/materials\/new$/);
+});
+
+test('the material hub shows the score of a finished comprehension test', async ({ page }) => {
+  const finished = { ...processed, test: { id: 't1', status: 'done', size: 6, correct: 4 } };
+  await page.route('**/api/materials/m2', (r) => r.fulfill({ json: finished }));
+  await page.goto('/materials/m2');
+  await expect(page.getByText('4 из 6 верно')).toBeVisible();
 });
 
 test('the material hub counts its grammar topics and opens their review', async ({ page }) => {

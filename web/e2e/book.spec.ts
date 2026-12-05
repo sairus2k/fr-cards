@@ -22,7 +22,13 @@ const book = {
     unit(4, {
       title: 'Ma ville',
       state: 'current',
-      pending: { words: 14, grammar_topics: 5, grammar_material: 'm7', tests: 2 },
+      pending: {
+        words: 14,
+        grammar_topics: 5,
+        grammar_material: 'm7',
+        tests: 2,
+        test_material: 'm8',
+      },
     }),
     unit(5, {
       title: 'Mes goûts',
@@ -54,9 +60,9 @@ test('the book screen shows past, current and future units and moves the cursor'
     'href',
     '/topics/review?material=m7',
   );
-  await expect(page.getByRole('link', { name: '2 теста на понимание по запросу' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: '2 теста на понимание' })).toHaveAttribute(
     'href',
-    '/materials',
+    '/materials/m8/test',
   );
   await expect(page.getByText('План: Futur simple · откроется здесь')).toBeVisible();
   await expect(page.getByText('Нет в каталоге: quantité')).toBeVisible();
