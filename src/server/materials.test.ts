@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ArticleFetcher } from '../adapters/article/types.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
+import type { Transcriber } from '../adapters/transcribe/types.ts';
 import type { Candidate } from '../core/schema.ts';
 
 let tempDir: string;
@@ -62,6 +63,7 @@ function fakeOcr(): FakeOcr {
 async function setup(
   ocr: OcrProvider = fakeOcr(),
   articles: ArticleFetcher = { fetch: async () => ({ html: '' }) },
+  transcriber?: Transcriber,
 ) {
   const db = await import('../core/db.ts');
   db.migrate();
@@ -70,6 +72,7 @@ async function setup(
     ocr,
     grammar: { id: 'fake', extract: async () => [] },
     articles,
+    transcriber,
   });
   // Untyped on purpose: tests assert on the shape of whatever the API returned.
   // biome-ignore lint/suspicious/noExplicitAny: see above
@@ -336,6 +339,78 @@ describe('materials API', () => {
       const res = await json(await post('/api/materials/link', { url: 'https://example.fr/x' }));
       expect(res.status).toBe(502);
       expect(res.body.error).toBe('Could not load the page: The page answered 404');
+    });
+  });
+  describe('audio', () => {
+    const upload = (app: Awaited<ReturnType<typeof setup>>['app'], name: string, bytes = 100) => {
+      const form = new FormData();
+      form.set('file', new File([new Uint8Array(bytes)], name, { type: 'audio/mpeg' }));
+      return app.request('/api/materials/audio', { method: 'POST', body: form });
+    };
+    const heard: string[] = [];
+    const transcriber: Transcriber = {
+      transcribe: async (path) => {
+        heard.push(path);
+        return 'Bonjour, je voudrais une baguette.';
+      },
+    };
+
+    it('transcribes the upload, and the transcript then goes through the text pipeline', async () => {
+      const ocr = fakeOcr();
+      ocr.words = [word('voudrais')];
+      const { json, post, app } = await setup(ocr, undefined, transcriber);
+
+      const res = await json(await upload(app, 'podcast-12.mp3'));
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ title: 'podcast-12', text: 'Bonjour, je voudrais une baguette.' });
+      expect(heard[0]).toMatch(/audio\.mp3$/);
+      expect(existsSync(heard[0] ?? '')).toBe(false);
+
+      const created = await json(
+        await post('/api/materials', {
+          kind: 'text',
+          source: res.body.title,
+          text: res.body.text,
+          options: ALL,
+        }),
+      );
+      expect(created.body.text).toBe('Bonjour, je voudrais une baguette.');
+      const done = await json(await post(`/api/materials/${created.body.id}/process`, {}));
+      expect(done.body).toMatchObject({ new_words: 1, text: 'Bonjour, je voudrais une baguette.' });
+      expect(ocr.extractedTexts.at(-1)).toBe('Bonjour, je voudrais une baguette.');
+    });
+
+    it('reports a failed transcription and creates no material', async () => {
+      const failing: Transcriber = {
+        transcribe: async () => {
+          throw new Error('No speech recognized');
+        },
+      };
+      const { json, app } = await setup(fakeOcr(), undefined, failing);
+      const before = (await json(await app.request('/api/materials'))).body.length;
+      const res = await json(await upload(app, 'silence.mp3'));
+      expect(res.status).toBe(502);
+      expect(res.body.error).toBe('Transcription failed: No speech recognized');
+      expect((await json(await app.request('/api/materials'))).body.length).toBe(before);
+    });
+
+    it('fails clearly when no transcriber is configured', async () => {
+      const { json, app } = await setup();
+      const res = await json(await upload(app, 'a.mp3'));
+      expect(res.status).toBe(502);
+      expect(res.body.error).toContain('OPENROUTER_API_KEY');
+    });
+
+    it('rejects other file types and oversize audio before transcribing', async () => {
+      const before = heard.length;
+      const { json, app } = await setup(fakeOcr(), undefined, transcriber);
+      expect((await json(await upload(app, 'notes.txt'))).status).toBe(422);
+      const big = await json(await upload(app, 'long.mp3', 15 * 1024 * 1024 + 1));
+      expect(big.status).toBe(422);
+      expect(big.body.error).toContain('15 MB');
+      expect(heard.length).toBe(before);
+      const empty = await json(await app.request('/api/materials/audio', { method: 'POST' }));
+      expect(empty.status).toBe(422);
     });
   });
 });

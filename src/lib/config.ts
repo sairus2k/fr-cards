@@ -45,6 +45,7 @@ export const config = {
   llmProvider: process.env.LLM_PROVIDER as 'openrouter' | 'claude_code' | undefined,
   llmModel: process.env.LLM_MODEL ?? 'anthropic/claude-sonnet-5.5',
   llmVisionModel: process.env.LLM_VISION_MODEL ?? 'anthropic/claude-sonnet-5.5',
+  llmAudioModel: process.env.LLM_AUDIO_MODEL ?? 'google/gemini-3.1-flash-lite',
 
   port: Number(process.env.PORT ?? 3000),
   webRoot: resolve(process.cwd(), 'dist/web'),

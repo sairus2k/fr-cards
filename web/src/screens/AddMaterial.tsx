@@ -2,9 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api, type Material, type Page, postJson } from '../api.ts';
 
-type Mode = 'text' | 'photo' | 'link';
+type Mode = 'text' | 'photo' | 'audio' | 'link';
 
-const MODE_LABEL: Record<Mode, string> = { text: 'Текст', photo: 'Фото', link: 'Ссылка' };
+const MODE_LABEL: Record<Mode, string> = {
+  text: 'Текст',
+  photo: 'Фото',
+  audio: 'Аудио',
+  link: 'Ссылка',
+};
 
 const PAGE_LABEL: Record<Page['status'], string> = {
   recognized: 'распознана',
@@ -85,6 +90,19 @@ export function AddMaterial() {
       setSource(loaded.title);
     });
 
+  // The transcript is shown for review and then goes through as a text material.
+  const transcribe = (file: File) =>
+    run(async () => {
+      const form = new FormData();
+      form.set('file', file);
+      const loaded = await api<{ title: string; text: string }>('/materials/audio', {
+        method: 'POST',
+        body: form,
+      });
+      setArticle(loaded);
+      setSource((current) => current || loaded.title);
+    });
+
   const submit = () =>
     run(async () => {
       const m =
@@ -117,7 +135,11 @@ export function AddMaterial() {
   }
 
   const ready =
-    mode === 'text' ? text.trim() !== '' : mode === 'link' ? article !== null : pages.length > 0;
+    mode === 'text'
+      ? text.trim() !== ''
+      : mode === 'link' || mode === 'audio'
+        ? !!article?.text.trim()
+        : pages.length > 0;
   const allRecognized = pages.every((p) => p.status === 'recognized');
   const canSubmit = !busy && source.trim() !== '' && ready && allRecognized;
 
@@ -125,14 +147,17 @@ export function AddMaterial() {
     <>
       <h1>Новый материал</h1>
       <div className="toggle">
-        {(['text', 'photo', 'link'] as const).map((m) => (
+        {(['text', 'photo', 'audio', 'link'] as const).map((m) => (
           <button
             key={m}
             type="button"
             aria-pressed={mode === m}
             // The material is created for one kind, so switching is locked once photos are added.
             disabled={material !== null && m !== mode}
-            onClick={() => setMode(m)}
+            onClick={() => {
+              setMode(m);
+              setArticle(null);
+            }}
           >
             {MODE_LABEL[m]}
           </button>
@@ -144,6 +169,37 @@ export function AddMaterial() {
           Текст
           <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
+      ) : mode === 'audio' ? (
+        <>
+          <input
+            type="file"
+            accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.aiff"
+            hidden
+            ref={fileInput}
+            aria-label="Аудиофайл"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) transcribe(file);
+              e.target.value = '';
+            }}
+          />
+          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
+            {busy ? 'Расшифровываю…' : article ? 'Другой файл' : 'Выбрать аудио'}
+          </button>
+          <p className="muted">
+            Аудио сначала расшифруется в текст. Файл до 15 МБ: MP3, M4A, WAV, OGG, FLAC.
+          </p>
+          {article && (
+            <label className="field">
+              Расшифровка
+              <textarea
+                rows={8}
+                value={article.text}
+                onChange={(e) => setArticle({ ...article, text: e.target.value })}
+              />
+            </label>
+          )}
+        </>
       ) : mode === 'link' ? (
         <>
           <label className="field">

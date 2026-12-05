@@ -189,3 +189,44 @@ test('a link fills the source with the page title, and a page without text shows
     text: 'Chaque matin, Marie va.',
   });
 });
+
+test('an audio file is transcribed, the transcript is shown and processed as text, and a failure shows its error', async ({
+  page,
+}) => {
+  let created = '';
+  let uploads = 0;
+  await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: '' } }));
+  await page.route('**/api/materials/audio', (r) => {
+    uploads++;
+    return uploads === 1
+      ? r.fulfill({ status: 502, json: { error: 'Transcription failed: No speech recognized' } })
+      : r.fulfill({ json: { title: 'podcast-12', text: 'Bonjour, une baguette.' } });
+  });
+  await page.route('**/api/materials', (r) => {
+    created = r.request().postData() ?? '';
+    return r.fulfill({ status: 201, json: { ...material, id: 'a1', kind: 'text' } });
+  });
+  await page.route('**/api/materials/a1/process', (r) =>
+    r.fulfill({
+      json: { ...material, id: 'a1', status: 'processed', new_words: 2, existing_words: 0 },
+    }),
+  );
+
+  await page.goto('/materials/new');
+  await page.getByRole('button', { name: 'Аудио' }).click();
+  const file = { name: 'podcast-12.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('x') };
+  await page.getByLabel('Аудиофайл').setInputFiles(file);
+  await expect(page.getByRole('alert')).toHaveText('Transcription failed: No speech recognized');
+  await expect(page.getByRole('button', { name: 'Обработать' })).toBeDisabled();
+
+  await page.getByLabel('Аудиофайл').setInputFiles(file);
+  await expect(page.getByLabel('Расшифровка')).toHaveValue('Bonjour, une baguette.');
+  await expect(page.getByLabel('Источник')).toHaveValue('podcast-12');
+  await page.getByRole('button', { name: 'Обработать' }).click();
+  await expect(page.getByText('2 новых слов · 0 уже в базе, дублей нет')).toBeVisible();
+  expect(JSON.parse(created)).toMatchObject({
+    kind: 'text',
+    source: 'podcast-12',
+    text: 'Bonjour, une baguette.',
+  });
+});

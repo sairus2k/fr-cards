@@ -1,10 +1,12 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, extname, join } from 'node:path';
 import { ulid } from 'ulid';
 import { extractArticle } from '../adapters/article/extract.ts';
 import type { ArticleFetcher } from '../adapters/article/types.ts';
 import type { GrammarExtractor } from '../adapters/grammar/types.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
+import type { Transcriber } from '../adapters/transcribe/types.ts';
 import { resolveMediaPath, toMediaPath } from '../lib/cache.ts';
 import { config } from '../lib/config.ts';
 import { currentUnitSource } from './books.ts';
@@ -363,4 +365,34 @@ export async function readLink(url: string, fetcher: ArticleFetcher): Promise<Li
   const article = extractArticle(html);
   if (!article) throw new MaterialError('No article text found on this page', 422);
   return article;
+}
+
+const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac', '.aiff']);
+// The file travels base64-encoded inside one JSON request, and the audio models accept about
+// 20 MB of request body; 15 MB of audio is roughly 20 MB once encoded.
+export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
+
+/**
+ * Transcribes the audio and returns the text; nothing is stored, so a failed transcription
+ * creates no material. The learner reviews the transcript before it becomes a text material.
+ */
+export async function transcribeAudio(file: File, transcriber: Transcriber): Promise<LinkArticle> {
+  const ext = extname(file.name).toLowerCase();
+  if (!AUDIO_EXTENSIONS.has(ext)) {
+    throw new MaterialError('Only MP3, WAV, M4A, AAC, OGG, FLAC or AIFF files', 422);
+  }
+  if (file.size > MAX_AUDIO_BYTES) {
+    throw new MaterialError('Audio is larger than 15 MB; split it into shorter parts', 422);
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'fr-cards-audio-'));
+  try {
+    const path = join(dir, `audio${ext}`);
+    writeFileSync(path, new Uint8Array(await file.arrayBuffer()));
+    const text = await transcriber.transcribe(path);
+    return { title: basename(file.name, extname(file.name)), text };
+  } catch (err) {
+    throw new MaterialError(`Transcription failed: ${(err as Error).message}`, 502);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }

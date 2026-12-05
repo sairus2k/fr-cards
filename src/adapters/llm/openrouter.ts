@@ -31,10 +31,9 @@ const IMAGE_TYPES: Record<string, string> = {
   '.png': 'image/png',
 };
 
-/**
- * One message part per input type. A new input type (audio) is another entry here, not
- * another code path in the client.
- */
+const AUDIO_FORMATS = new Set(['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'aiff']);
+
+/** One message part per input type: a new input type is another entry here, not another code path. */
 async function filePart(path: string): Promise<ContentPart> {
   const ext = extname(path).toLowerCase();
   const data = (await readFile(path)).toString('base64');
@@ -46,6 +45,8 @@ async function filePart(path: string): Promise<ContentPart> {
       file: { filename: basename(path), file_data: `data:application/pdf;base64,${data}` },
     };
   }
+  const format = ext.slice(1);
+  if (AUDIO_FORMATS.has(format)) return { type: 'input_audio', input_audio: { data, format } };
   throw new Error(`Unsupported file type for the LLM: ${ext || basename(path)}`);
 }
 

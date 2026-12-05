@@ -10,6 +10,8 @@ import { claudeCodeGrammar } from '../adapters/grammar/claude-code.ts';
 import type { GrammarExtractor } from '../adapters/grammar/types.ts';
 import { claudeCodeOcr } from '../adapters/ocr/claude-code.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
+import { unavailableTranscriber } from '../adapters/transcribe/openrouter.ts';
+import type { Transcriber } from '../adapters/transcribe/types.ts';
 import { ensureWordAudio } from '../cli/enrich.ts';
 import { getDb } from '../core/db.ts';
 import { booksRoutes } from './books.ts';
@@ -33,6 +35,8 @@ export interface AppOptions {
   grammar?: GrammarExtractor;
   /** Downloads pages for link materials; replaced in tests. */
   articles?: ArticleFetcher;
+  /** Transcribes audio materials; replaced in tests. */
+  transcriber?: Transcriber;
   /** Enriches and pushes accepted cards, and fetches word audio; replaced in tests. */
   review?: ReviewDeps;
 }
@@ -45,6 +49,7 @@ export function createApp({
   explainer = claudeCodeExplainer,
   grammar = claudeCodeGrammar,
   articles = httpArticleFetcher,
+  transcriber = unavailableTranscriber,
   review = { finalize: enrichAndPush, wordAudio: ensureWordAudio },
 }: AppOptions = {}): Hono {
   const app = new Hono();
@@ -63,7 +68,7 @@ export function createApp({
   app.route('/api/books', booksRoutes(ocr));
   app.route('/api/exercises', exercisesRoutes(exercises, explainer));
   app.route('/api/grammar-review', grammarReviewRoutes());
-  app.route('/api/materials', materialsRoutes(ocr, grammar, articles));
+  app.route('/api/materials', materialsRoutes(ocr, grammar, articles, transcriber));
   app.route('/api/review', reviewRoutes(review));
   app.route('/api/topics', topicsRoutes());
 

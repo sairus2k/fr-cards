@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { ArticleFetcher } from '../adapters/article/types.ts';
 import type { GrammarExtractor } from '../adapters/grammar/types.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
+import type { Transcriber } from '../adapters/transcribe/types.ts';
 import {
   addPage,
   createMaterial,
@@ -13,6 +14,7 @@ import {
   processMaterial,
   readLink,
   retryPage,
+  transcribeAudio,
 } from '../core/materials.ts';
 
 const CreateBody = z.object({
@@ -26,6 +28,7 @@ export function materialsRoutes(
   ocr: OcrProvider,
   grammar: GrammarExtractor,
   articles: ArticleFetcher,
+  transcriber: Transcriber,
 ): Hono {
   const app = new Hono();
 
@@ -42,6 +45,13 @@ export function materialsRoutes(
     const body = z.object({ url: z.string() }).safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: 'Invalid link' }, 422);
     return c.json(await readLink(body.data.url, articles));
+  });
+
+  app.post('/audio', async (c) => {
+    const form = await c.req.parseBody().catch(() => null);
+    const file = form?.file;
+    if (!(file instanceof File)) return c.json({ error: 'file is required' }, 422);
+    return c.json(await transcribeAudio(file, transcriber));
   });
 
   app.post('/', async (c) => {

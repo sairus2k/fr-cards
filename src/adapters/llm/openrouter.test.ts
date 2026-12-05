@@ -7,6 +7,7 @@ import { config } from '../../lib/config.ts';
 import { openRouterExercises, openRouterExplainer } from '../exercises/openrouter.ts';
 import { openRouterGrammar } from '../grammar/openrouter.ts';
 import { openRouterOcr } from '../ocr/openrouter.ts';
+import { openRouterTranscriber, unavailableTranscriber } from '../transcribe/openrouter.ts';
 import { llmProviders } from './index.ts';
 import { createOpenRouterClient } from './openrouter.ts';
 
@@ -284,5 +285,29 @@ describe('llmProviders', () => {
     config.openrouterApiKey = '';
     config.llmProvider = 'openrouter';
     expect(() => llmProviders()).toThrow('OPENROUTER_API_KEY');
+  });
+});
+
+describe('openRouterTranscriber', () => {
+  it('sends the audio as an input_audio part to the audio model', async () => {
+    const { sent, client } = fakeFetch('  Bonjour tout le monde.  ');
+    const text = await openRouterTranscriber(client).transcribe(file('a.m4a'));
+    expect(text).toBe('Bonjour tout le monde.');
+    expect(sent[0]?.body.model).toBe(config.llmAudioModel);
+    expect(sent[0]?.body.messages[0]?.content[1]).toEqual({
+      type: 'input_audio',
+      input_audio: { data: Buffer.from('bytes').toString('base64'), format: 'm4a' },
+    });
+  });
+
+  it('treats an empty transcript as an error', async () => {
+    const { client } = fakeFetch('   ');
+    await expect(openRouterTranscriber(client).transcribe(file('a.mp3'))).rejects.toThrow(
+      'No speech recognized',
+    );
+  });
+
+  it('is unavailable without OpenRouter', async () => {
+    await expect(unavailableTranscriber.transcribe('a.mp3')).rejects.toThrow('OPENROUTER_API_KEY');
   });
 });

@@ -9,12 +9,15 @@ import type { GrammarExtractor } from '../grammar/types.ts';
 import { claudeCodeOcr } from '../ocr/claude-code.ts';
 import { openRouterOcr } from '../ocr/openrouter.ts';
 import type { OcrProvider } from '../ocr/types.ts';
+import { openRouterTranscriber, unavailableTranscriber } from '../transcribe/openrouter.ts';
+import type { Transcriber } from '../transcribe/types.ts';
 
 export interface LlmProviders {
   ocr: OcrProvider;
   exercises: ExerciseGenerator;
   explainer: MistakeExplainer;
   grammar: GrammarExtractor;
+  transcriber: Transcriber;
 }
 
 /**
@@ -29,6 +32,7 @@ export function llmProviders(): LlmProviders {
       exercises: claudeCodeExercises,
       explainer: claudeCodeExplainer,
       grammar: claudeCodeGrammar,
+      transcriber: unavailableTranscriber,
     };
   }
   if (!config.openrouterApiKey) throw new Error('LLM_PROVIDER=openrouter needs OPENROUTER_API_KEY');
@@ -37,5 +41,6 @@ export function llmProviders(): LlmProviders {
     exercises: openRouterExercises(),
     explainer: openRouterExplainer(),
     grammar: openRouterGrammar(),
+    transcriber: openRouterTranscriber(),
   };
 }
