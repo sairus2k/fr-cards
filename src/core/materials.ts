@@ -59,11 +59,11 @@ export interface Material {
 
 /** An error the caller can show to the user as is; status is the HTTP status it maps to. */
 export class MaterialError extends Error {
-  constructor(
-    message: string,
-    readonly status: 404 | 409 | 422 | 502,
-  ) {
+  readonly status: 404 | 409 | 422 | 502;
+
+  constructor(message: string, status: 404 | 409 | 422 | 502) {
     super(message);
+    this.status = status;
   }
 }
 
