@@ -11,6 +11,8 @@ import {
   type TopicStatus,
   topicStatus,
 } from './grammar-progress.ts';
+import { openedAspectSources } from './grammar-review.ts';
+import { parseSource } from './materials.ts';
 
 export interface TopicAspect {
   id: string;
@@ -56,6 +58,7 @@ export function getTopicsOverview(now = new Date()): TopicsOverview {
   const goal = getGoal();
   const states = aspectStates(catalog, progress, goal?.level ?? 'B1');
   const book = currentBook();
+  const opened = openedAspectSources(states);
 
   const topicOf = new Map(catalog.map((a) => [a.id, a.topic]));
   const reached = new Map<string, string[]>();
@@ -73,12 +76,25 @@ export function getTopicsOverview(now = new Date()): TopicsOverview {
     }
   }
 
+  // A material that opened a topic adds its unit to the topic's sources.
+  for (const [id, sources] of opened) {
+    const topic = topicOf.get(id);
+    if (!topic) continue;
+    for (const source of sources) {
+      const { book: sourceBook, book_unit } = parseSource(source);
+      const labels = reached.get(topic) ?? [];
+      if (book && sourceBook === book.title && book_unit && !labels.includes(book_unit)) {
+        reached.set(topic, [...labels, book_unit]);
+      }
+    }
+  }
+
   const byTopic = new Map<string, typeof catalog>();
   for (const a of catalog) byTopic.set(a.topic, [...(byTopic.get(a.topic) ?? []), a]);
 
   const topics: TopicView[] = [];
   for (const [title, aspects] of byTopic) {
-    const studied = aspects.some((a) => progress.has(a.id));
+    const studied = aspects.some((a) => progress.has(a.id) || opened.has(a.id));
     const labels = reached.get(title);
     const opensIn = !studied && !labels ? (upcoming.get(title) ?? null) : null;
     if (!studied && !labels && !opensIn) continue;

@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import type { GrammarExtractor } from '../adapters/grammar/types.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
 import {
   addPage,
@@ -19,7 +20,7 @@ const CreateBody = z.object({
   options: z.object({ cards: z.boolean(), test: z.boolean(), grammar: z.boolean() }),
 });
 
-export function materialsRoutes(ocr: OcrProvider): Hono {
+export function materialsRoutes(ocr: OcrProvider, grammar: GrammarExtractor): Hono {
   const app = new Hono();
 
   app.onError((err, c) => {
@@ -53,7 +54,9 @@ export function materialsRoutes(ocr: OcrProvider): Hono {
     c.json(await retryPage(c.req.param('id'), Number(c.req.param('n')), ocr)),
   );
 
-  app.post('/:id/process', async (c) => c.json(await processMaterial(c.req.param('id'), ocr)));
+  app.post('/:id/process', async (c) =>
+    c.json(await processMaterial(c.req.param('id'), ocr, grammar)),
+  );
 
   return app;
 }

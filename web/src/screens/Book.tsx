@@ -87,15 +87,16 @@ export function Book() {
                     </dd>
                     <dt>Грамматика</dt>
                     <dd>
-                      <Link to="/topics">
-                        {u.pending.grammar_materials}{' '}
-                        {plural(
-                          u.pending.grammar_materials,
-                          'материал ждёт',
-                          'материала ждут',
-                          'материалов ждут',
-                        )}{' '}
-                        разбора
+                      <Link
+                        to={
+                          u.pending.grammar_material
+                            ? `/topics/review?material=${u.pending.grammar_material}`
+                            : '/topics/review'
+                        }
+                      >
+                        {u.pending.grammar_topics}{' '}
+                        {plural(u.pending.grammar_topics, 'тема ждёт', 'темы ждут', 'тем ждут')}{' '}
+                        ревью
                       </Link>
                     </dd>
                     <dt>Тексты</dt>

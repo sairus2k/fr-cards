@@ -22,7 +22,7 @@ const book = {
     unit(4, {
       title: 'Ma ville',
       state: 'current',
-      pending: { words: 14, grammar_materials: 1, tests: 2 },
+      pending: { words: 14, grammar_topics: 5, grammar_material: 'm7', tests: 2 },
     }),
     unit(5, {
       title: 'Mes goûts',
@@ -50,9 +50,9 @@ test('the book screen shows past, current and future units and moves the cursor'
   await expect(page.getByText('Unité 4 · Ma ville')).toBeVisible();
   await expect(page.getByText('— Я здесь')).toBeVisible();
   await expect(page.getByRole('link', { name: '14 ждут ревью' })).toHaveAttribute('href', '/words');
-  await expect(page.getByRole('link', { name: '1 материал ждёт разбора' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: '5 тем ждут ревью' })).toHaveAttribute(
     'href',
-    '/topics',
+    '/topics/review?material=m7',
   );
   await expect(page.getByRole('link', { name: '2 теста на понимание по запросу' })).toHaveAttribute(
     'href',

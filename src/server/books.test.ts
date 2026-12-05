@@ -2,6 +2,7 @@ import { cpSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { GrammarExtractor } from '../adapters/grammar/types.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
 import type { TocUnit } from '../core/schema.ts';
 
@@ -56,7 +57,13 @@ async function setup() {
   seedGrammarCatalog();
   const { createApp } = await import('./app.ts');
   const fake = fakeOcr();
-  const app = createApp({ ocr: fake.ocr });
+  const grammar: GrammarExtractor = {
+    id: 'fake',
+    async extract() {
+      return [{ aspect_id: 'present.base', quote: 'Nous habitons ici.' }];
+    },
+  };
+  const app = createApp({ ocr: fake.ocr, grammar });
   // biome-ignore lint/suspicious/noExplicitAny: tests assert on the shape of whatever the API returned
   const json = async (res: Response) => ({ status: res.status, body: (await res.json()) as any });
   const post = (path: string, body: unknown) =>
@@ -182,7 +189,12 @@ describe('books API', () => {
     await material('Counts · Unité 2', { cards: false, test: true, grammar: true });
 
     const first = await json(await post(`/api/books/${book.id}/advance`, {}));
-    expect(first.body.units[1].pending).toEqual({ words: 1, grammar_materials: 1, tests: 1 });
+    expect(first.body.units[1].pending).toEqual({
+      words: 1,
+      grammar_topics: 1,
+      grammar_material: expect.any(String),
+      tests: 1,
+    });
     expect(first.body.units[0].pending).toBeUndefined();
     expect(first.body.units[2].pending).toBeUndefined();
   });

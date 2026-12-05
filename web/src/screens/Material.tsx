@@ -71,7 +71,11 @@ export function Material() {
                 )}
                 {material.options.grammar && (
                   <li>
-                    <Link to="/topics">Грамматика</Link>
+                    <Link to={`/topics/review?material=${material.id}`}>Грамматика</Link>
+                    <div className="muted">
+                      {material.pending_grammar}{' '}
+                      {plural(material.pending_grammar, 'тема ждёт', 'темы ждут', 'тем ждут')} ревью
+                    </div>
                   </li>
                 )}
               </ul>

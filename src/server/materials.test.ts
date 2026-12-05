@@ -62,7 +62,10 @@ async function setup(ocr: OcrProvider = fakeOcr()) {
   const db = await import('../core/db.ts');
   db.migrate();
   const { createApp } = await import('./app.ts');
-  const app = createApp({ ocr });
+  const app = createApp({
+    ocr,
+    grammar: { id: 'fake', extract: async () => [] },
+  });
   // Untyped on purpose: tests assert on the shape of whatever the API returned.
   // biome-ignore lint/suspicious/noExplicitAny: see above
   const json = async (res: Response) => ({ status: res.status, body: (await res.json()) as any });

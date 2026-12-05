@@ -102,6 +102,7 @@ const processed = {
   new_words: 14,
   existing_words: 9,
   pending_cards: 12,
+  pending_grammar: 0,
   created_at: Date.now(),
   pages: [
     { n: 1, status: 'recognized', text: 'x', error: null },
@@ -128,4 +129,19 @@ test('the materials list opens a material with its pending work', async ({ page 
 
   await page.getByRole('link', { name: 'Добавить' }).click();
   await expect(page).toHaveURL(/\/materials\/new$/);
+});
+
+test('the material hub counts its grammar topics and opens their review', async ({ page }) => {
+  const withGrammar = {
+    ...processed,
+    options: { cards: true, test: false, grammar: true },
+    pending_grammar: 4,
+  };
+  await page.route('**/api/materials/m2', (r) => r.fulfill({ json: withGrammar }));
+  await page.goto('/materials/m2');
+  await expect(page.getByText('4 темы ждут ревью')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Грамматика' })).toHaveAttribute(
+    'href',
+    '/topics/review?material=m2',
+  );
 });

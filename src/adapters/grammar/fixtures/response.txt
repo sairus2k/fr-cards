@@ -1,0 +1,10 @@
+Voici les points de grammaire trouvés dans le texte :
+
+[
+  {"aspect_id": "negation.a1", "phrase": null, "quote": "Je ne mange pas de viande.", "page": 2},
+  {"aspect_id": "partitifs", "phrase": null, "quote": "Je voudrais du pain et de la confiture.", "page": 1},
+  {"aspect_id": "present.base", "phrase": null, "quote": "Nous habitons dans une petite ville.", "page": 1},
+  {"aspect_id": "pc.accord-cod", "phrase": null, "quote": "Les photos que j'ai prises sont belles.", "page": 2},
+  {"aspect_id": null, "phrase": "Nombres ordinaux", "quote": "C'est la deuxième rue à droite.", "page": 2},
+  {"aspect_id": "made.up-id", "phrase": "Les onomatopées", "quote": "Boum ! Le ballon est tombé.", "page": null}
+]

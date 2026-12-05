@@ -102,7 +102,7 @@ export function listAspectsInDependencyOrder(): GrammarAspect[] {
   );
 }
 
-function slug(title: string): string {
+export function slug(title: string): string {
   return title
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

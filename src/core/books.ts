@@ -18,7 +18,14 @@ export interface BookUnit {
   /** Past units: planned aspects still open under the progress rules. */
   unclosed?: number;
   /** Current unit: work waiting in it. */
-  pending?: { words: number; grammar_materials: number; tests: number };
+  pending?: {
+    words: number;
+    /** Grammar findings of the unit's materials that wait for review. */
+    grammar_topics: number;
+    /** The material to open the grammar review on, when there are findings. */
+    grammar_material: string | null;
+    tests: number;
+  };
 }
 
 export interface Book {
@@ -145,16 +152,25 @@ function pendingWork(bookTitle: string, label: string): NonNullable<BookUnit['pe
          AND (s.source = @prefix OR substr(s.source, 1, length(@prefix) + 1) = @prefix || ',')`,
     )
     .get({ prefix }) as { words: number };
-  const materials = (flag: 'want_test' | 'want_grammar') =>
-    (
-      db
-        .prepare(
-          `SELECT COUNT(*) AS n FROM materials
-           WHERE status = 'processed' AND ${flag} = 1 AND book = ? AND book_unit = ?`,
-        )
-        .get(bookTitle, label) as { n: number }
-    ).n;
-  return { words, grammar_materials: materials('want_grammar'), tests: materials('want_test') };
+  const { tests } = db
+    .prepare(
+      `SELECT COUNT(*) AS tests FROM materials
+       WHERE status = 'processed' AND want_test = 1 AND book = ? AND book_unit = ?`,
+    )
+    .get(bookTitle, label) as { tests: number };
+  const grammar = db
+    .prepare(
+      `SELECT COUNT(*) AS topics, MIN(m.created_at || m.id) AS first, m.id
+       FROM grammar_findings f JOIN materials m ON m.id = f.material_id
+       WHERE f.decision IS NULL AND m.book = ? AND m.book_unit = ?`,
+    )
+    .get(bookTitle, label) as { topics: number; first: string | null; id: string | null };
+  return {
+    words,
+    grammar_topics: grammar.topics,
+    grammar_material: grammar.topics > 0 ? grammar.id : null,
+    tests,
+  };
 }
 
 export function getBook(id: string): Book {

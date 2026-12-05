@@ -13,6 +13,7 @@ export interface Material {
   new_words: number | null;
   existing_words: number | null;
   pending_cards: number;
+  pending_grammar: number;
   created_at: number;
   options: { cards: boolean; test: boolean; grammar: boolean };
   pages: Page[];
@@ -41,7 +42,12 @@ export interface BookUnit {
   aspects: { id: string; title: string }[];
   unmatched: string[];
   unclosed?: number;
-  pending?: { words: number; grammar_materials: number; tests: number };
+  pending?: {
+    words: number;
+    grammar_topics: number;
+    grammar_material: string | null;
+    tests: number;
+  };
 }
 
 export interface Book {
@@ -129,4 +135,20 @@ export interface ReviewQueue {
   current: ReviewCard | null;
   upcoming: { uid: string; lemma_display: string; pos: string; existing: boolean }[];
   remaining: number;
+}
+
+export type FindingGroup = 'new_topic' | 'new_aspect' | 'known' | 'above_goal' | 'not_in_catalog';
+
+export interface Finding {
+  id: number;
+  group: FindingGroup;
+  aspect: { id: string; title: string; topic: string; level: string; closed: boolean } | null;
+  phrase: string | null;
+  quote: string;
+  page: number | null;
+}
+
+export interface GrammarReview {
+  material: { id: string; source: string } | null;
+  items: Finding[];
 }

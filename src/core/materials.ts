@@ -1,12 +1,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { ulid } from 'ulid';
+import type { GrammarExtractor } from '../adapters/grammar/types.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
 import { resolveMediaPath, toMediaPath } from '../lib/cache.ts';
 import { config } from '../lib/config.ts';
 import { currentUnitSource } from './books.ts';
 import { buildUid, normalizeCandidate } from './card.ts';
 import { addSource, findCardByLemmaPos, getDb, upsertCard } from './db.ts';
+import { listAspectsInDependencyOrder } from './grammar.ts';
+import { pendingFindings, saveFindings } from './grammar-review.ts';
 
 export interface MaterialOptions {
   cards: boolean;
@@ -34,6 +37,8 @@ export interface Material {
   existing_words: number | null;
   /** New and already-known words of this material that still wait for a review decision. */
   pending_cards: number;
+  /** Grammar findings of this material that still wait for a review decision. */
+  pending_grammar: number;
   created_at: number;
   processed_at: number | null;
   pages: MaterialPage[];
@@ -108,6 +113,7 @@ function toMaterial(row: MaterialRow): Material {
     new_words: row.new_words,
     existing_words: row.existing_words,
     pending_cards: pending,
+    pending_grammar: pendingFindings(row.id),
     created_at: row.created_at,
     processed_at: row.processed_at,
     pages,
@@ -244,13 +250,19 @@ export async function retryPage(
 /**
  * Runs the checked options. Words already in the database only get the material's source:
  * no second card, and the card keeps its deck. New words wait as `pending` cards for review.
- * The comprehension test and grammar options are stored and picked up by their own steps.
+ * Grammar findings wait for review too. The comprehension test option is stored and picked up
+ * by its own step.
  */
-export async function processMaterial(id: string, ocr: OcrProvider): Promise<Material> {
+export async function processMaterial(
+  id: string,
+  ocr: OcrProvider,
+  grammar: GrammarExtractor,
+): Promise<Material> {
   const row = loadRow(id);
   if (row.status !== 'draft') throw new MaterialError('Material is already processed', 409);
 
   let text = row.text;
+  let grammarText = text ?? '';
   if (row.kind === 'photo') {
     const pages = getMaterial(id).pages;
     if (pages.length === 0) throw new MaterialError('Add at least one page', 422);
@@ -258,6 +270,24 @@ export async function processMaterial(id: string, ocr: OcrProvider): Promise<Mat
       throw new MaterialError('Some pages are not recognized; retry them first', 409);
     }
     text = pages.map((p) => p.text).join('\n\n');
+    grammarText = pages.map((p) => `[стр. ${p.n}]\n${p.text}`).join('\n\n');
+  }
+
+  let findings: Awaited<ReturnType<GrammarExtractor['extract']>> = [];
+  if (row.want_grammar) {
+    try {
+      findings = await grammar.extract({
+        text: grammarText,
+        catalog: listAspectsInDependencyOrder().map((a) => ({
+          id: a.id,
+          title: a.title,
+          topic: a.topic,
+          level: a.level,
+        })),
+      });
+    } catch (err) {
+      throw new MaterialError(`Grammar extraction failed: ${(err as Error).message}`, 502);
+    }
   }
 
   let counts: { fresh: number; existing: number } | null = null;
@@ -294,11 +324,14 @@ export async function processMaterial(id: string, ocr: OcrProvider): Promise<Mat
     })();
   }
 
-  getDb()
-    .prepare(
-      `UPDATE materials SET status = 'processed', text = ?, new_words = ?, existing_words = ?, processed_at = ?
-       WHERE id = ?`,
-    )
-    .run(text, counts?.fresh ?? null, counts?.existing ?? null, Date.now(), id);
+  getDb().transaction(() => {
+    getDb()
+      .prepare(
+        `UPDATE materials SET status = 'processed', text = ?, new_words = ?, existing_words = ?, processed_at = ?
+         WHERE id = ?`,
+      )
+      .run(text, counts?.fresh ?? null, counts?.existing ?? null, Date.now(), id);
+    saveFindings(id, findings);
+  })();
   return getMaterial(id);
 }
