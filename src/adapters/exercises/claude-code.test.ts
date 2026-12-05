@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { config } from '../../lib/config.ts';
 import { claudeCodeExercises } from './claude-code.ts';
+import { claudeCodeExplainer } from './explain.ts';
 
 const originalBin = config.claudeBin;
 const fixture = join(import.meta.dirname, 'fixtures', 'response.txt');
@@ -62,5 +63,29 @@ describe('claudeCodeExercises', () => {
   it('rejects output that is not JSON', async () => {
     config.claudeBin = fakeClaude('echo sorry');
     await expect(claudeCodeExercises.generate(request)).rejects.toThrow('Could not locate JSON');
+  });
+});
+
+describe('claudeCodeExplainer', () => {
+  it('parses a recorded response into causes', async () => {
+    config.claudeBin = fakeClaude(
+      `cat '${join(import.meta.dirname, 'fixtures', 'explanation.txt')}'`,
+    );
+    const causes = await claudeCodeExplainer.explain({
+      aspect: request.aspect,
+      mistakes: [],
+    });
+    expect(causes).toHaveLength(2);
+    expect(causes[0]).toMatchObject({ title: expect.stringContaining('Avoir'), items: [1, 3] });
+    expect(causes[1]?.examples).toHaveLength(1);
+  });
+
+  it('rejects a cause without items', async () => {
+    config.claudeBin = fakeClaude(
+      `echo '{"causes":[{"title":"t","explanation":"e","examples":[],"items":[]}]}'`,
+    );
+    await expect(
+      claudeCodeExplainer.explain({ aspect: request.aspect, mistakes: [] }),
+    ).rejects.toThrow();
   });
 });

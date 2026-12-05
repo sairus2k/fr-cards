@@ -1,0 +1,17 @@
+Voici le regroupement :
+{
+  "causes": [
+    {
+      "title": "Avoir там, где по-русски «быть»",
+      "explanation": "По-русски «у нас есть дети» и «мы дома» строятся с «быть». Во французском возраст, голод и обладание берут avoir, а состояние и место берут être.",
+      "examples": ["J'ai faim. — Я голоден.", "Nous avons deux enfants. — У нас двое детей."],
+      "items": [1, 3]
+    },
+    {
+      "title": "Форма для vous",
+      "explanation": "С vous глагол заканчивается на -ez: vous avez, vous êtes (исключение), vous faites.",
+      "examples": ["Vous avez une maison. — У вас есть дом."],
+      "items": [2]
+    }
+  ]
+}

@@ -2,7 +2,8 @@ import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { claudeCodeExercises } from '../adapters/exercises/claude-code.ts';
-import type { ExerciseGenerator } from '../adapters/exercises/types.ts';
+import { claudeCodeExplainer } from '../adapters/exercises/explain.ts';
+import type { ExerciseGenerator, MistakeExplainer } from '../adapters/exercises/types.ts';
 import { claudeCodeGrammar } from '../adapters/grammar/claude-code.ts';
 import type { GrammarExtractor } from '../adapters/grammar/types.ts';
 import { claudeCodeOcr } from '../adapters/ocr/claude-code.ts';
@@ -24,6 +25,8 @@ export interface AppOptions {
   ocr?: OcrProvider;
   /** Writes the exercises; replaced in tests. */
   exercises?: ExerciseGenerator;
+  /** Groups an exercise session's mistakes by cause; replaced in tests. */
+  explainer?: MistakeExplainer;
   /** Finds grammar in materials; replaced in tests. */
   grammar?: GrammarExtractor;
   /** Enriches and pushes accepted cards, and fetches word audio; replaced in tests. */
@@ -35,6 +38,7 @@ export function createApp({
   webRoot,
   ocr = claudeCodeOcr,
   exercises = claudeCodeExercises,
+  explainer = claudeCodeExplainer,
   grammar = claudeCodeGrammar,
   review = { finalize: enrichAndPush, wordAudio: ensureWordAudio },
 }: AppOptions = {}): Hono {
@@ -52,7 +56,7 @@ export function createApp({
   });
 
   app.route('/api/books', booksRoutes(ocr));
-  app.route('/api/exercises', exercisesRoutes(exercises));
+  app.route('/api/exercises', exercisesRoutes(exercises, explainer));
   app.route('/api/grammar-review', grammarReviewRoutes());
   app.route('/api/materials', materialsRoutes(ocr, grammar));
   app.route('/api/review', reviewRoutes(review));

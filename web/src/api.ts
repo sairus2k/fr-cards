@@ -82,6 +82,15 @@ export interface ExerciseAnswer {
   session: ExerciseSession;
 }
 
+export interface ExerciseExplanation {
+  causes: {
+    title: string;
+    explanation: string;
+    examples: string[];
+    mistakes: { n: number; sentence: string; given: string | null; expected: string }[];
+  }[];
+}
+
 export type AspectState =
   | { kind: 'locked' }
   | { kind: 'available' }
