@@ -122,7 +122,10 @@ test('without a recheck there is no banner, and without a goal the screen says s
   await page.goto('/topics');
   await expect(page.getByText('Цель не задана')).toBeVisible();
   await expect(page.getByText('Повторная проверка')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Книга' })).toHaveAttribute('href', '/book');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Книга' })).toHaveAttribute(
+    'href',
+    '/book',
+  );
 });
 
 test('without topics the screen links to the table of contents upload', async ({ page }) => {

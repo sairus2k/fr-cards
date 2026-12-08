@@ -15,6 +15,7 @@ import { WordsReview } from './screens/WordsReview.tsx';
 
 const TABS = [
   { to: '/topics', label: 'Темы' },
+  { to: '/book', label: 'Книга' },
   { to: '/materials', label: 'Материалы' },
   { to: '/words', label: 'Слова' },
 ];

@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 const TABS = [
   { label: 'Темы', path: '/topics', heading: 'Грамматика' },
+  { label: 'Книга', path: '/book', heading: 'Книга' },
   { label: 'Материалы', path: '/materials', heading: 'Материалы' },
   { label: 'Слова', path: '/words', heading: 'Слова' },
 ];
@@ -25,15 +26,17 @@ test('the root opens the topics tab', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Темы' })).toHaveAttribute('aria-current', 'page');
 });
 
-test('the bottom navigation switches between the three routes and fits 390×844', async ({
+test('the bottom navigation switches between the four routes and fits 390×844', async ({
   page,
 }) => {
+  // Scoped to the bar: the topics screen has its own «Книга» link.
+  const nav = page.getByRole('navigation', { name: 'Разделы' });
   await page.goto('/topics');
   for (const tab of [...TABS.slice(1), TABS[0]!]) {
-    await page.getByRole('link', { name: tab.label }).click();
+    await nav.getByRole('link', { name: tab.label }).click();
     await expect(page).toHaveURL(tab.path);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(tab.heading);
-    await expect(page.getByRole('link', { name: tab.label })).toHaveAttribute(
+    await expect(nav.getByRole('link', { name: tab.label })).toHaveAttribute(
       'aria-current',
       'page',
     );
