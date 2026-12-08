@@ -16,14 +16,19 @@ import {
   readLink,
   retryPage,
   transcribeAudio,
+  updateDraft,
 } from '../core/materials.ts';
+
+const Options = z.object({ cards: z.boolean(), test: z.boolean(), grammar: z.boolean() });
 
 const CreateBody = z.object({
   kind: z.enum(['text', 'photo']),
   source: z.string(),
   text: z.string().optional(),
-  options: z.object({ cards: z.boolean(), test: z.boolean(), grammar: z.boolean() }),
+  options: Options,
 });
+
+const DraftBody = z.object({ source: z.string(), options: Options });
 
 export function materialsRoutes(
   ocr: OcrProvider,
@@ -59,6 +64,12 @@ export function materialsRoutes(
     const body = CreateBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: 'Invalid material' }, 422);
     return c.json(createMaterial(body.data), 201);
+  });
+
+  app.patch('/:id', async (c) => {
+    const body = DraftBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: 'Invalid material' }, 422);
+    return c.json(updateDraft(c.req.param('id'), body.data));
   });
 
   app.post('/:id/pages', async (c) => {

@@ -200,6 +200,32 @@ export function createMaterial(input: CreateMaterialInput): Material {
   return getMaterial(id);
 }
 
+/** Until processing, the source and options can still change; the book unit follows the source. */
+export function updateDraft(
+  id: string,
+  input: { source: string; options: MaterialOptions },
+): Material {
+  if (loadRow(id).status !== 'draft') throw new MaterialError('Material is already processed', 409);
+  const source = input.source.trim();
+  if (!source) throw new MaterialError('Source is required', 422);
+  const { book, book_unit } = parseSource(source);
+  getDb()
+    .prepare(
+      `UPDATE materials SET source = ?, book = ?, book_unit = ?, want_cards = ?, want_test = ?, want_grammar = ?
+       WHERE id = ?`,
+    )
+    .run(
+      source,
+      book,
+      book_unit,
+      +input.options.cards,
+      +input.options.test,
+      +input.options.grammar,
+      id,
+    );
+  return getMaterial(id);
+}
+
 function requireDraftPhotos(id: string): void {
   const row = loadRow(id);
   if (row.kind !== 'photo') throw new MaterialError('Only photo materials have pages', 409);

@@ -298,6 +298,44 @@ describe('materials API', () => {
     ]);
   });
 
+  it('changes the source and options of a draft, and not once it is processed', async () => {
+    const { json, post, app, upload } = await setup();
+    const patch = async (id: string, body: unknown) =>
+      json(
+        await app.request(`/api/materials/${id}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      );
+    const m = await json(
+      await post('/api/materials', { kind: 'photo', source: 'scan', options: ALL }),
+    );
+    const id = m.body.id;
+    await upload(id, 'a.jpg');
+
+    const changed = await patch(id, {
+      source: ' Édito A1 · Unité 1, p. 17 ',
+      options: { cards: false, test: true, grammar: true },
+    });
+    expect(changed.status).toBe(200);
+    expect(changed.body).toMatchObject({
+      source: 'Édito A1 · Unité 1, p. 17',
+      book: 'Édito A1',
+      book_unit: 'Unité 1',
+      options: { cards: false, test: true, grammar: true },
+      status: 'draft',
+    });
+    expect(changed.body.pages).toHaveLength(1);
+
+    expect((await patch(id, { source: ' ', options: ALL })).status).toBe(422);
+    expect((await patch(id, { source: 'x' })).status).toBe(422);
+    expect((await patch('nope', { source: 'x', options: ALL })).status).toBe(404);
+
+    await post(`/api/materials/${id}/process`, {});
+    expect((await patch(id, { source: 'Other', options: ALL })).status).toBe(409);
+  });
+
   it('prefills the source from the latest material', async () => {
     const { json, post, app } = await setup();
     await post('/api/materials', {

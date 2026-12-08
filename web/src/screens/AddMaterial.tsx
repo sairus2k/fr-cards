@@ -69,8 +69,9 @@ export function AddMaterial() {
       .catch(() => {});
   }, []);
 
-  // The material is created with the first page, so the source and options are fixed by then.
-  // An empty source falls back to the first file's name, as audio does with its title.
+  // The material is created with the first page; its source and options are saved again
+  // before processing, so they stay editable. An empty source falls back to the first file's
+  // name, as audio does with its title.
   async function ensureMaterial(fallback = ''): Promise<Material> {
     if (material) return material;
     const created = await postJson<Material>('/materials', {
@@ -142,7 +143,11 @@ export function AddMaterial() {
     run(async () => {
       const m =
         mode === 'photo'
-          ? await ensureMaterial()
+          ? await api<Material>(`/materials/${(await ensureMaterial()).id}`, {
+              method: 'PATCH',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ source, options }),
+            })
           : await postJson<Material>('/materials', {
               kind: 'text',
               source,
@@ -314,14 +319,13 @@ export function AddMaterial() {
         Источник
         <input
           value={source}
-          disabled={material !== null}
           placeholder="Édito A1 · Unité 4, p. 58–59"
           onChange={(e) => setSource(e.target.value)}
         />
         <span className="muted">Попадёт в карточки и определит колоду в Anki.</span>
       </label>
 
-      <fieldset className="field" disabled={material !== null}>
+      <fieldset className="field">
         <legend>Что сделать</legend>
         {(
           [

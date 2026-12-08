@@ -44,6 +44,7 @@ test('photo pages show their status, a failed page is retried alone, then the ma
     calls.push('retry 2');
     return r.fulfill({ json: { n: 2, status: 'recognized', text: 'x', error: null } });
   });
+  await page.route('**/api/materials/m1', (r) => r.fulfill({ json: material }));
   await page.route('**/api/materials/m1/process', (r) =>
     r.fulfill(
       ndjson({ done: { ...material, status: 'processed', new_words: 14, existing_words: 9 } }),
@@ -99,6 +100,53 @@ test('without a source the first page file name becomes the source', async ({ pa
   expect(JSON.parse(created).source).toBe('unite-4.p58');
   await expect(page.getByLabel('Источник')).toHaveValue('unite-4.p58');
   await expect(page.getByRole('button', { name: 'Обработать 1 страницу' })).toBeEnabled();
+});
+
+test('after the first page the source and options stay editable and are saved before processing', async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  let patched: unknown = null;
+  await page.route('**/api/materials/defaults', (r) =>
+    r.fulfill({ json: { source: 'Édito A1 · Unité 1' } }),
+  );
+  await page.route('**/api/materials', (r) => r.fulfill({ status: 201, json: material }));
+  await page.route('**/api/materials/m1/pages', (r) =>
+    r.fulfill({ status: 201, json: { n: 1, status: 'recognized', text: 'x', error: null } }),
+  );
+  await page.route('**/api/materials/m1', (r) => {
+    calls.push(r.request().method());
+    patched = r.request().postDataJSON();
+    return r.fulfill({ json: material });
+  });
+  await page.route('**/api/materials/m1/process', (r) => {
+    calls.push('process');
+    return r.fulfill(
+      ndjson({ done: { ...material, status: 'processed', new_words: 5, existing_words: 0 } }),
+    );
+  });
+
+  await page.goto('/materials/new');
+  await page.getByRole('button', { name: 'Фото' }).click();
+  await page
+    .getByLabel('Файл страницы')
+    .setInputFiles({ name: 'p17.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([1]) });
+  await expect(page.getByText('стр. 1 распознана')).toBeVisible();
+
+  await expect(page.getByLabel('Источник')).toBeEditable();
+  await expect(page.getByLabel('Грамматика из материала')).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Текст' })).toBeDisabled();
+  await page.getByLabel('Источник').fill('Édito A1 · Unité 1, p. 17');
+  await page.getByLabel('Тест на понимание').uncheck();
+  await page.getByLabel('Грамматика из материала').check();
+  await page.getByRole('button', { name: 'Обработать 1 страницу' }).click();
+
+  await expect(page.getByText('5 новых слов')).toBeVisible();
+  expect(calls).toEqual(['PATCH', 'process']);
+  expect(patched).toEqual({
+    source: 'Édito A1 · Unité 1, p. 17',
+    options: { cards: true, test: false, grammar: true },
+  });
 });
 
 test('page uploads say which file of how many is being sent', async ({ page }) => {
