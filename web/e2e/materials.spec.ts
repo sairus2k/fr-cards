@@ -446,30 +446,14 @@ test('a text material shows its stored text, so a transcript stays readable', as
   await expect(page.getByText('Bonjour, une baguette.')).toBeVisible();
 });
 
-test('the material hub shows the hard word of the week, and works without one', async ({
-  page,
-}) => {
+test('the material hub does not show the hard word of the week', async ({ page }) => {
   await page.route('**/api/materials/m2', (r) => r.fulfill({ json: processed }));
   await page.route('**/api/hard-word', (r) =>
     r.fulfill({
-      json: {
-        uid: 'a',
-        lemma_display: 'la bibliothèque',
-        lapses: 6,
-        hint: 'От греч. biblion. Не путать с la librairie.',
-        pushed: true,
-      },
+      json: { uid: 'a', lemma_display: 'la bibliothèque', lapses: 6, hint: 'x', pushed: true },
     }),
   );
   await page.goto('/materials/m2');
-  await expect(page.getByRole('heading', { name: 'Трудное слово недели' })).toBeVisible();
-  await expect(page.getByText('la bibliothèque — 6 ошибок в Anki')).toBeVisible();
-  await expect(page.getByText('Не путать с la librairie.')).toBeVisible();
-  await expect(page.getByText('Подсказка добавлена на оборот карточки.')).toBeVisible();
-
-  await page.unroute('**/api/hard-word');
-  await page.route('**/api/hard-word', (r) => r.fulfill({ json: null }));
-  await page.reload();
   await expect(page.getByText('14 новых слов · 9 уже в базе, дублей нет')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Трудное слово недели' })).toHaveCount(0);
 });
@@ -493,7 +477,6 @@ test('a draft is continued from its screen with its pages, source and options', 
   page,
 }) => {
   const calls: string[] = [];
-  await page.route('**/api/hard-word', (r) => r.fulfill({ json: null }));
   await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: 'Autre' } }));
   await page.route('**/api/materials', (r) => {
     calls.push('create');
@@ -538,7 +521,6 @@ test('a draft is continued from its screen with its pages, source and options', 
 
 test('a draft is deleted from its screen after a confirmation', async ({ page }) => {
   let deleted = 0;
-  await page.route('**/api/hard-word', (r) => r.fulfill({ json: null }));
   await page.route('**/api/materials/d1', (r) => {
     if (r.request().method() === 'DELETE') {
       deleted++;
@@ -564,7 +546,6 @@ test('a draft is deleted from its screen after a confirmation', async ({ page })
 });
 
 test('a processed material offers neither continuing nor deleting', async ({ page }) => {
-  await page.route('**/api/hard-word', (r) => r.fulfill({ json: null }));
   await page.route('**/api/materials/m2', (r) => r.fulfill({ json: processed }));
   await page.goto('/materials/m2');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

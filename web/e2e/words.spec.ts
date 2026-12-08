@@ -118,6 +118,11 @@ const words = [
   },
 ];
 
+// Without this the preview server would forward the request to whatever runs on :3000.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/hard-word', (r) => r.fulfill({ json: null }));
+});
+
 test('the Слова tab lists every word with a banner for the review queue', async ({ page }) => {
   await page.route('**/api/review', (r) => r.fulfill({ json: queue }));
   await page.route('**/api/words', (r) => r.fulfill({ json: words }));
@@ -227,4 +232,32 @@ test('an empty review queue says so', async ({ page }) => {
   await page.route('**/api/review', (r) => r.fulfill({ json: emptyQueue }));
   await page.goto('/words/review');
   await expect(page.getByText('Новых слов на ревью нет')).toBeVisible();
+});
+
+test('the Слова tab shows the hard word of the week, and works without one', async ({ page }) => {
+  await page.route('**/api/review', (r) => r.fulfill({ json: emptyQueue }));
+  await page.route('**/api/words', (r) => r.fulfill({ json: words }));
+  await page.route('**/api/hard-word', (r) =>
+    r.fulfill({
+      json: {
+        uid: 'w4',
+        lemma_display: 'la voiture',
+        lapses: 6,
+        hint: 'От лат. vectura. Не путать с le véhicule.',
+        pushed: true,
+      },
+    }),
+  );
+  await page.goto('/words');
+  const card = page.getByRole('region', { name: 'Трудное слово недели' });
+  await expect(card).toContainText('la voiture — 6 ошибок в Anki');
+  await expect(card).toContainText('Не путать с le véhicule.');
+  await expect(card).toContainText('Подсказка добавлена на оборот карточки.');
+  await expect(card.getByRole('link', { name: 'la voiture' })).toHaveAttribute('href', '/words/w4');
+
+  await page.unroute('**/api/hard-word');
+  await page.route('**/api/hard-word', (r) => r.fulfill({ json: null }));
+  await page.reload();
+  await expect(page.getByText('4 слова · по алфавиту')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Трудное слово недели' })).toHaveCount(0);
 });

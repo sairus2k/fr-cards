@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { api, type HardWord, type Material as MaterialView } from '../api.ts';
+import { api, type Material as MaterialView } from '../api.ts';
 import { plural } from '../plural.ts';
 
 const KIND = { text: 'Текст', photo: 'Фото' };
@@ -9,7 +9,6 @@ const PAGE_STATUS = { recognized: 'распознана', failed: 'не расп
 export function Material() {
   const { id } = useParams();
   const [material, setMaterial] = useState<MaterialView | null>(null);
-  const [hardWord, setHardWord] = useState<HardWord | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -17,13 +16,6 @@ export function Material() {
       .then(setMaterial)
       .catch((err: Error) => setError(err.message));
   }, [id]);
-
-  // A missing word is not an error: the block just stays out of the screen.
-  useEffect(() => {
-    api<HardWord | null>('/hard-word')
-      .then(setHardWord)
-      .catch(() => setHardWord(null));
-  }, []);
 
   const processed = material?.status === 'processed';
   const navigate = useNavigate();
@@ -117,18 +109,6 @@ export function Material() {
                   </li>
                 )}
               </ul>
-            </>
-          )}
-
-          {hardWord && (
-            <>
-              <h2>Трудное слово недели</h2>
-              <p>
-                <strong>{hardWord.lemma_display}</strong> — {hardWord.lapses}{' '}
-                {plural(hardWord.lapses, 'ошибка', 'ошибки', 'ошибок')} в Anki
-              </p>
-              <p style={{ whiteSpace: 'pre-wrap' }}>{hardWord.hint}</p>
-              {hardWord.pushed && <p className="muted">Подсказка добавлена на оборот карточки.</p>}
             </>
           )}
         </>

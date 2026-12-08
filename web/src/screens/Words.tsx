@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { api, type ReviewQueue, type WordListItem } from '../api.ts';
+import { api, type HardWord, type ReviewQueue, type WordListItem } from '../api.ts';
 import { POS, STATUS } from '../labels.ts';
 import { plural } from '../plural.ts';
 
@@ -104,6 +104,32 @@ function ReviewBanner() {
   );
 }
 
+function HardWordCard() {
+  const [word, setWord] = useState<HardWord | null>(null);
+
+  // A missing word is not an error: the card just stays out of the screen.
+  useEffect(() => {
+    api<HardWord | null>('/hard-word')
+      .then(setWord)
+      .catch(() => setWord(null));
+  }, []);
+
+  if (!word) return null;
+  return (
+    <section className="card" aria-label="Трудное слово недели">
+      <h2>Трудное слово недели</h2>
+      <p>
+        <Link to={`/words/${word.uid}`}>
+          <strong>{word.lemma_display}</strong>
+        </Link>{' '}
+        — {word.lapses} {plural(word.lapses, 'ошибка', 'ошибки', 'ошибок')} в Anki
+      </p>
+      <p style={{ whiteSpace: 'pre-wrap' }}>{word.hint}</p>
+      {word.pushed && <p className="muted">Подсказка добавлена на оборот карточки.</p>}
+    </section>
+  );
+}
+
 export function Words() {
   const [words, setWords] = useState<WordListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +151,7 @@ export function Words() {
     <>
       <h1>Слова</h1>
       <ReviewBanner />
+      <HardWordCard />
       <div className="search">
         <input
           type="search"
