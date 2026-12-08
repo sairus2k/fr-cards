@@ -138,3 +138,50 @@ test('without topics the screen links to the table of contents upload', async ({
     '/book/new',
   );
 });
+
+test('a goal is set from the topics screen, then changed, and a rejected one shows why', async ({
+  page,
+}) => {
+  let goal: typeof overview.goal | null = null;
+  const puts: unknown[] = [];
+  await page.route('**/api/topics', (r) => r.fulfill({ json: { ...overview, goal } }));
+  await page.route('**/api/goal', (r) => {
+    const body = r.request().postDataJSON();
+    puts.push(body);
+    if (body.exam === 'nope') return r.fulfill({ status: 422, json: { error: 'Invalid goal' } });
+    const exam = body.exam.trim() || `DELF ${body.level}`;
+    goal = { ...overview.goal, level: body.level, exam, target_date: body.target_date };
+    return r.fulfill({ json: { level: body.level, exam, target_date: body.target_date } });
+  });
+
+  await page.goto('/topics');
+  const form = page.getByRole('form', { name: 'Цель' });
+  await expect(form).toContainText('Цель не задана');
+  await form.getByLabel('Уровень').selectOption('A2');
+  await form.getByLabel('Дата').fill('2027-06-30');
+  await form.getByRole('button', { name: 'Сохранить цель' }).click();
+  await expect(page.getByRole('region', { name: 'Цель' })).toContainText(
+    'Цель — DELF A2 · до 30 июня 2027',
+  );
+  expect(puts[0]).toEqual({ level: 'A2', target_date: '2027-06-30', exam: '' });
+
+  await page.getByRole('button', { name: 'Изменить цель' }).click();
+  await expect(form.getByLabel('Уровень')).toHaveValue('A2');
+  await expect(form.getByLabel('Дата')).toHaveValue('2027-06-30');
+  await expect(form.getByLabel('Экзамен')).toHaveValue('DELF A2');
+  await form.getByLabel('Экзамен').fill('nope');
+  await form.getByRole('button', { name: 'Сохранить цель' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Invalid goal');
+
+  await form.getByLabel('Уровень').selectOption('B1');
+  await form.getByLabel('Дата').fill('2028-01-15');
+  await form.getByLabel('Экзамен').fill('TCF');
+  await form.getByRole('button', { name: 'Сохранить цель' }).click();
+  await expect(page.getByRole('region', { name: 'Цель' })).toContainText('Цель — TCF · до');
+  await expect(form).toBeHidden();
+  expect(puts.at(-1)).toEqual({ level: 'B1', target_date: '2028-01-15', exam: 'TCF' });
+
+  await page.getByRole('button', { name: 'Изменить цель' }).click();
+  await page.getByRole('button', { name: 'Отмена' }).click();
+  await expect(form).toBeHidden();
+});

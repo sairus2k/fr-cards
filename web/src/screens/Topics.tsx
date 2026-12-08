@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { type AspectState, api, type TopicsOverview, type TopicView } from '../api.ts';
 import { plural } from '../plural.ts';
@@ -40,7 +40,86 @@ function ago(closedAt: number): string {
   return `${weeks} ${plural(weeks, 'неделю', 'недели', 'недель')} назад`;
 }
 
-function Goal({ goal }: { goal: NonNullable<TopicsOverview['goal']> }) {
+type GoalView = NonNullable<TopicsOverview['goal']>;
+
+const GOAL_LEVELS = ['A1', 'A2', 'B1'] as const;
+
+function GoalForm({
+  goal,
+  onSaved,
+  onCancel,
+}: {
+  goal: GoalView | null;
+  onSaved: () => void;
+  onCancel?: () => void;
+}) {
+  const [level, setLevel] = useState(goal?.level ?? 'A2');
+  const [date, setDate] = useState(goal?.target_date ?? '');
+  const [exam, setExam] = useState(goal?.exam ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/goal', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ level, target_date: date, exam }),
+      });
+      onSaved();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      className="card"
+      aria-label="Цель"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      {!goal && <p>Цель не задана: без неё не запускаются упражнения.</p>}
+      <label className="field">
+        Уровень
+        <select value={level} onChange={(e) => setLevel(e.target.value)}>
+          {GOAL_LEVELS.map((l) => (
+            <option key={l}>{l}</option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        Дата
+        <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+      </label>
+      <label className="field">
+        Экзамен
+        <input
+          value={exam}
+          placeholder={`DELF ${level}`}
+          onChange={(e) => setExam(e.target.value)}
+        />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <button type="submit" className="primary" disabled={busy}>
+        Сохранить цель
+      </button>
+      {onCancel && (
+        <button type="button" onClick={onCancel}>
+          Отмена
+        </button>
+      )}
+    </form>
+  );
+}
+
+function Goal({ goal, onEdit }: { goal: GoalView; onEdit: () => void }) {
   return (
     <section className="card" aria-label="Цель">
       <strong>
@@ -51,6 +130,9 @@ function Goal({ goal }: { goal: NonNullable<TopicsOverview['goal']> }) {
         Закрыто {goal.closed} {plural(goal.closed, 'аспект', 'аспекта', 'аспектов')} из {goal.total}
         {goal.neededPerWeek > 0 && ` — нужно ${goal.neededPerWeek} в неделю`}
       </div>
+      <button type="button" onClick={onEdit}>
+        Изменить цель
+      </button>
     </section>
   );
 }
@@ -90,12 +172,19 @@ function collapsedSummary(t: TopicView): string {
 export function Topics() {
   const [data, setData] = useState<TopicsOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editingGoal, setEditingGoal] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api<TopicsOverview>('/topics')
       .then(setData)
       .catch((err: Error) => setError(err.message));
   }, []);
+  useEffect(load, [load]);
+
+  const goalSaved = () => {
+    setEditingGoal(false);
+    load();
+  };
 
   const active = data?.topics.filter((t) => t.status === 'in_progress' || t.status === 'open');
   const rest = data?.topics.filter((t) => t.status === 'closed' || t.status === 'later');
@@ -110,10 +199,15 @@ export function Topics() {
       <Link to="/skills">Дерево навыков</Link>
       {error && <p role="alert">{error}</p>}
       {data &&
-        (data.goal ? (
-          <Goal goal={data.goal} />
+        (data.goal && !editingGoal ? (
+          <Goal goal={data.goal} onEdit={() => setEditingGoal(true)} />
         ) : (
-          <p className="empty">Цель не задана: fr-cards goal set.</p>
+          <GoalForm
+            key={data.goal?.target_date ?? 'new'}
+            goal={data.goal}
+            onSaved={goalSaved}
+            onCancel={data.goal ? () => setEditingGoal(false) : undefined}
+          />
         ))}
       {data?.recheck && (
         <Link to={`/exercise/${data.recheck.aspect_id}`} className="card banner">

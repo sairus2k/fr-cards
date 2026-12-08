@@ -21,6 +21,7 @@ import { booksRoutes } from './books.ts';
 import { comprehensionRoutes } from './comprehension.ts';
 import { exercisesRoutes } from './exercises.ts';
 import { enrichAndPush } from './finalize.ts';
+import { goalRoutes } from './goal.ts';
 import { grammarReviewRoutes } from './grammar-review.ts';
 import { materialsRoutes } from './materials.ts';
 import { type ReviewDeps, reviewRoutes } from './review.ts';
@@ -80,6 +81,7 @@ export function createApp({
   app.route('/api/exercises', exercisesRoutes(exercises, explainer));
   app.route('/api/grammar-review', grammarReviewRoutes());
   app.route('/api/materials', materialsRoutes(ocr, grammar, articles, transcriber));
+  app.route('/api/goal', goalRoutes());
   app.route('/api/review', reviewRoutes(review));
   app.route('/api/skill-tree', skillTreeRoutes());
   app.route('/api/topics', topicsRoutes());
