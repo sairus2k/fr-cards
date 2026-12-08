@@ -95,7 +95,12 @@ export function Book() {
                         }
                       >
                         {u.pending.grammar_topics}{' '}
-                        {plural(u.pending.grammar_topics, 'тема ждёт', 'темы ждут', 'тем ждут')}{' '}
+                        {plural(
+                          u.pending.grammar_topics,
+                          'находка грамматики ждёт',
+                          'находки грамматики ждут',
+                          'находок грамматики ждут',
+                        )}{' '}
                         ревью
                       </Link>
                     </dd>

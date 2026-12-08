@@ -339,7 +339,7 @@ test('the material hub counts its grammar topics and opens their review', async 
   };
   await page.route('**/api/materials/m2', (r) => r.fulfill({ json: withGrammar }));
   await page.goto('/materials/m2');
-  await expect(page.getByText('4 темы ждут ревью')).toBeVisible();
+  await expect(page.getByText('4 находки грамматики ждут ревью')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Грамматика' })).toHaveAttribute(
     'href',
     '/topics/review?material=m2',

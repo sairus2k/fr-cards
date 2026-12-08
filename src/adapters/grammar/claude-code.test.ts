@@ -51,6 +51,16 @@ describe('claudeCodeGrammar', () => {
     expect(prompt).toContain('Nous habitons ici.');
   });
 
+  // A textbook unit uses the present, articles and questions everywhere; only what it works on
+  // belongs to the unit, or a welcome unit comes back with twenty findings.
+  it('asks only for grammar the text teaches, not forms that merely occur', () => {
+    const prompt = buildPrompt(request);
+    expect(prompt).toContain('teaches or practises');
+    expect(prompt).toContain('Forms that merely occur');
+    expect(prompt).toContain('return []');
+    expect(prompt).not.toContain('Report only grammar the text actually uses');
+  });
+
   it('rejects a finding with neither an id nor a phrase', async () => {
     config.claudeBin = fakeClaude(`echo '[{"aspect_id":null,"quote":"x"}]'`);
     await expect(claudeCodeGrammar.extract(request)).rejects.toThrow();

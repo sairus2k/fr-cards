@@ -3,7 +3,7 @@ import { extractJsonArray, runClaude } from '../ocr/claude-code.ts';
 import { type GrammarExtractor, GrammarFinding, type GrammarRequest } from './types.ts';
 
 const PROMPT = `You will be given French text from a textbook or another source and a catalog of grammar aspects.
-Find the grammar the text shows and return ONLY a JSON array of items, each:
+Find the grammar points the text teaches or practises and return ONLY a JSON array of items, each:
 {
   "aspect_id": string | null,  // id of the catalog aspect it illustrates, or null if none fits
   "phrase": string | null,     // when aspect_id is null: the grammar point named in French, e.g. "Nombres ordinaux"
@@ -14,7 +14,12 @@ Find the grammar the text shows and return ONLY a JSON array of items, each:
 Rules:
 - Use only ids from the catalog. Never invent an id; use null and a phrase instead.
 - One item per grammar point; do not repeat an aspect.
-- Report only grammar the text actually uses, not what a unit might cover.
+- Report a grammar point only when the text works on it: explains it, sets it out in a rule box,
+  a table or a conjugation, or builds an exercise around it.
+- Forms that merely occur in dialogues, examples or exercise instructions do not count: a unit
+  that says "Écoutez et répétez" does not teach the imperative, and "Je ne comprends pas" in a
+  list of classroom phrases does not teach negation.
+- If the text teaches no grammar, return [].
 - Return ONLY the JSON array. No prose, no fences.`;
 
 export function buildPrompt(req: GrammarRequest): string {

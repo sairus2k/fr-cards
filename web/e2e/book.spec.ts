@@ -59,7 +59,7 @@ test('the book screen shows past, current and future units and moves the cursor'
     'href',
     '/words/review',
   );
-  await expect(page.getByRole('link', { name: '5 тем ждут ревью' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: '5 находок грамматики ждут ревью' })).toHaveAttribute(
     'href',
     '/topics/review?material=m7',
   );
