@@ -10,8 +10,19 @@ export function AddBook() {
   const [error, setError] = useState<string | null>(null);
   const [book, setBook] = useState<Book | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
 
+  // The button stays enabled so a missing field is named instead of the press doing nothing.
   async function submit() {
+    if (title.trim() === '') {
+      setError('Укажи название учебника.');
+      titleInput.current?.focus();
+      return;
+    }
+    if (text.trim() === '' && files.length === 0) {
+      setError('Добавь фото оглавления или вставь его текст.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -55,13 +66,17 @@ export function AddBook() {
     );
   }
 
-  const ready = title.trim() !== '' && (text.trim() !== '' || files.length > 0);
   return (
     <>
       <h1>Оглавление учебника</h1>
       <label className="field">
         Название
-        <input value={title} placeholder="Édito A1" onChange={(e) => setTitle(e.target.value)} />
+        <input
+          ref={titleInput}
+          value={title}
+          placeholder="например, Édito A1"
+          onChange={(e) => setTitle(e.target.value)}
+        />
       </label>
       <label className="field">
         Оглавление
@@ -87,9 +102,15 @@ export function AddBook() {
       <button type="button" onClick={() => fileInput.current?.click()}>
         {files.length === 0 ? 'Добавить фото' : `Фото: ${files.length} · ещё`}
       </button>
+      {busy && (
+        <div role="status" className="progress">
+          Читаю оглавление, это может занять минуту…
+          <progress />
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
-      <button type="button" className="primary" disabled={busy || !ready} onClick={submit}>
-        Загрузить
+      <button type="button" className="primary" disabled={busy} onClick={submit}>
+        {busy ? 'Читаю оглавление…' : 'Загрузить'}
       </button>
     </>
   );

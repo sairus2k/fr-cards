@@ -102,3 +102,47 @@ test('without a book the screen offers to import one, and unmatched grammar is r
   );
   expect(JSON.parse(posted)).toEqual({ title: 'Édito A1', text: '1 Bonjour' });
 });
+
+test('the import says what is missing, and that the contents are being read', async ({ page }) => {
+  let release = () => {};
+  let posts = 0;
+  await page.route(
+    '**/api/books',
+    (r) =>
+      new Promise<void>((done) => {
+        posts++;
+        release = () => {
+          void r.fulfill({ status: 201, json: { ...book, units: [unit(1)] } });
+          done();
+        };
+      }),
+  );
+
+  await page.goto('/book/new');
+  const submit = page.getByRole('button', { name: 'Загрузить' });
+  await page
+    .getByLabel('Файл оглавления')
+    .setInputFiles({ name: 'toc.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([1]) });
+  await submit.click();
+  await expect(page.getByRole('alert')).toHaveText('Укажи название учебника.');
+  await expect(page.getByLabel('Название')).toBeFocused();
+  expect(posts).toBe(0);
+
+  await page.getByLabel('Название').fill('Édito A1');
+  await submit.click();
+  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('Читаю оглавление, это может занять минуту…');
+  await expect(page.getByRole('button', { name: 'Читаю оглавление…' })).toBeDisabled();
+  release();
+  await expect(page.getByRole('heading', { name: 'Учебник загружен' })).toBeVisible();
+  expect(posts).toBe(1);
+});
+
+test('the import asks for the contents when there is neither text nor a photo', async ({
+  page,
+}) => {
+  await page.goto('/book/new');
+  await page.getByLabel('Название').fill('Édito A1');
+  await page.getByRole('button', { name: 'Загрузить' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Добавь фото оглавления или вставь его текст.');
+});
