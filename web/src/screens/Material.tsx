@@ -69,7 +69,7 @@ export function Material() {
               <ul className="list">
                 {material.options.cards && (
                   <li>
-                    <Link to="/words">Карточки Anki</Link>
+                    <Link to="/words/review">Карточки Anki</Link>
                     <div className="muted">
                       {material.pending_cards}{' '}
                       {plural(material.pending_cards, 'слово ждёт', 'слова ждут', 'слов ждут')}{' '}

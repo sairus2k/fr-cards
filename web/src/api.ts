@@ -213,3 +213,20 @@ export interface SkillNode {
 export interface SkillTree {
   nodes: SkillNode[];
 }
+
+export interface WordListItem {
+  uid: string;
+  lemma: string;
+  lemma_display: string;
+  pos: string;
+  gender: 'm' | 'f' | null;
+  translation: string | null;
+  status: 'pending' | 'reviewed' | 'enriched' | 'pushed';
+}
+
+export interface Word extends WordListItem {
+  sentence: string | null;
+  book: string | null;
+  sources: string[];
+  media: ('word_audio' | 'sentence_audio' | 'image')[];
+}

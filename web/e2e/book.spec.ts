@@ -55,7 +55,10 @@ test('the book screen shows past, current and future units and moves the cursor'
   await expect(page.getByText('— 2 аспекта не закрыты')).toBeVisible();
   await expect(page.getByText('Unité 4 · Ma ville')).toBeVisible();
   await expect(page.getByText('— Я здесь')).toBeVisible();
-  await expect(page.getByRole('link', { name: '14 ждут ревью' })).toHaveAttribute('href', '/words');
+  await expect(page.getByRole('link', { name: '14 ждут ревью' })).toHaveAttribute(
+    'href',
+    '/words/review',
+  );
   await expect(page.getByRole('link', { name: '5 тем ждут ревью' })).toHaveAttribute(
     'href',
     '/topics/review?material=m7',

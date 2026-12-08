@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api, type ReviewCard, type ReviewQueue } from '../api.ts';
-
-const POS: Record<string, string> = {
-  noun: 'nom',
-  verb: 'verbe',
-  adj: 'adjectif',
-  adv: 'adverbe',
-  phrase: 'locution',
-};
-const GENDER = { m: 'masculin', f: 'féminin' };
+import { GENDER, POS } from '../labels.ts';
 
 function CardEditor({
   card,
@@ -56,7 +48,7 @@ function CardEditor({
   );
 }
 
-export function Words() {
+export function WordsReview() {
   const [queue, setQueue] = useState<ReviewQueue | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +88,9 @@ export function Words() {
   if (!queue) {
     return (
       <>
+        <Link to="/words" className="back">
+          ‹ Все слова
+        </Link>
         <h1>Слова</h1>
         {error && <p role="alert">{error}</p>}
       </>
@@ -106,6 +101,9 @@ export function Words() {
   if (!material || !current) {
     return (
       <>
+        <Link to="/words" className="back">
+          ‹ Все слова
+        </Link>
         <h1>Слова</h1>
         <p className="empty">
           Новых слов на ревью нет. Они появятся, когда ты обработаешь материал.
@@ -124,6 +122,9 @@ export function Words() {
 
   return (
     <>
+      <Link to="/words" className="back">
+        ‹ Все слова
+      </Link>
       <h1>Слова</h1>
       <p className="muted">
         {material.source} · <strong>{queue.position}</strong> / {queue.total}

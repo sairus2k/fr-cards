@@ -9,7 +9,9 @@ import { Materials } from './screens/Materials.tsx';
 import { SkillTree } from './screens/SkillTree.tsx';
 import { Topics } from './screens/Topics.tsx';
 import { TopicsReview } from './screens/TopicsReview.tsx';
+import { Word } from './screens/Word.tsx';
 import { Words } from './screens/Words.tsx';
+import { WordsReview } from './screens/WordsReview.tsx';
 
 const TABS = [
   { to: '/topics', label: 'Темы' },
@@ -34,6 +36,8 @@ export function App() {
           <Route path="/book" element={<Book />} />
           <Route path="/book/new" element={<AddBook />} />
           <Route path="/words" element={<Words />} />
+          <Route path="/words/review" element={<WordsReview />} />
+          <Route path="/words/:uid" element={<Word />} />
           <Route path="*" element={<Navigate to="/topics" replace />} />
         </Routes>
       </main>

@@ -26,6 +26,7 @@ import { materialsRoutes } from './materials.ts';
 import { type ReviewDeps, reviewRoutes } from './review.ts';
 import { skillTreeRoutes } from './skill-tree.ts';
 import { topicsRoutes } from './topics.ts';
+import { wordsRoutes } from './words.ts';
 
 export interface AppOptions {
   /** Directory with the built PWA; omitted in development, where Vite serves it. */
@@ -82,6 +83,7 @@ export function createApp({
   app.route('/api/review', reviewRoutes(review));
   app.route('/api/skill-tree', skillTreeRoutes());
   app.route('/api/topics', topicsRoutes());
+  app.route('/api/words', wordsRoutes());
 
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
 

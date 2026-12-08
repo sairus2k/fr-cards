@@ -83,7 +83,7 @@ export function Book() {
                   <dl className="rows">
                     <dt>Слова</dt>
                     <dd>
-                      <Link to="/words">{u.pending.words} ждут ревью</Link>
+                      <Link to="/words/review">{u.pending.words} ждут ревью</Link>
                     </dd>
                     <dt>Грамматика</dt>
                     <dd>
