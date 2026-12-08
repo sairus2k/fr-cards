@@ -64,10 +64,6 @@ export function Material() {
               <p style={{ whiteSpace: 'pre-wrap' }}>{material.text}</p>
             </details>
           )}
-          <Link to="/materials/new" className="button">
-            Добавить
-          </Link>
-
           {!processed && (
             <>
               <p className="muted">Не обработан</p>

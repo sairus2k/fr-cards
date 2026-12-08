@@ -320,8 +320,8 @@ test('the materials list opens a material with its pending work', async ({ page 
   // The grammar option was not chosen, so its action is not offered.
   await expect(page.getByRole('link', { name: 'Грамматика' })).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Добавить' }).click();
-  await expect(page).toHaveURL(/\/materials\/new$/);
+  // The hub is about this material; adding another one starts from the list.
+  await expect(page.getByRole('link', { name: 'Добавить' })).toHaveCount(0);
 });
 
 test('the material hub shows the score of a finished comprehension test', async ({ page }) => {
