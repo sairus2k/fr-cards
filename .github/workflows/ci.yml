@@ -48,3 +48,19 @@ jobs:
           curl -fsI http://localhost:8080/manifest.webmanifest | grep -i '^content-type: application/manifest+json'
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - run: docker push --all-tags "$IMAGE"
+
+  # The webhook URL is a secret as a whole: hosting details stay out of this public repo.
+  deploy:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask Arcane to pull the new image
+        env:
+          URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+          CF_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          curl -fsS -X POST \
+            -H "CF-Access-Client-Id: $CF_ID" \
+            -H "CF-Access-Client-Secret: $CF_SECRET" \
+            "$URL"
