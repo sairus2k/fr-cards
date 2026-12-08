@@ -82,3 +82,12 @@ test('the app is installable: manifest, icons and an active service worker', asy
   });
   expect(active).toMatch(/\/sw\.js$/);
 });
+
+// Without it a phone browser waits about 300 ms after each tap for a possible double-tap zoom.
+test('taps are not delayed by double-tap zoom', async ({ page }) => {
+  await page.goto('/topics');
+  const touchAction = await page.evaluate(
+    () => getComputedStyle(document.documentElement).touchAction,
+  );
+  expect(touchAction).toBe('manipulation');
+});
