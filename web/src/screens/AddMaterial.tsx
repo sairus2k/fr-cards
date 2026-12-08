@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { api, type Material, type Page, postJson } from '../api.ts';
+import {
+  api,
+  type Material,
+  type Page,
+  type ProcessStage,
+  postJson,
+  processMaterial,
+  upload,
+} from '../api.ts';
 
 type Mode = 'text' | 'photo' | 'audio' | 'link';
 
@@ -15,6 +23,22 @@ const PAGE_LABEL: Record<Page['status'], string> = {
   recognized: 'распознана',
   failed: 'не распознана',
 };
+
+// In the order the server runs them.
+const STEP_LABEL: Record<ProcessStage, string> = {
+  grammar: 'Грамматика',
+  words: 'Слова',
+};
+
+type Progress =
+  | { kind: 'upload'; file: number; of: number; sent: number }
+  | { kind: 'process'; steps: ProcessStage[]; current: ProcessStage | null };
+
+function stepState(steps: ProcessStage[], current: ProcessStage | null, step: ProcessStage) {
+  const at = current === null ? -1 : steps.indexOf(current);
+  const i = steps.indexOf(step);
+  return i < at ? 'готово' : i === at ? 'идёт…' : 'ждёт';
+}
 
 function pageWord(count: number): string {
   const last = count % 10;
@@ -36,6 +60,7 @@ export function AddMaterial() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Material | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -67,6 +92,7 @@ export function AddMaterial() {
       setError((err as Error).message);
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   }
 
@@ -74,10 +100,13 @@ export function AddMaterial() {
   const addFiles = (files: File[]) =>
     run(async () => {
       const m = await ensureMaterial((files[0]?.name ?? '').replace(/\.[^.]+$/, ''));
-      for (const file of files) {
+      for (const [i, file] of files.entries()) {
         const form = new FormData();
         form.set('file', file);
-        const page = await api<Page>(`/materials/${m.id}/pages`, { method: 'POST', body: form });
+        const report = (sent: number) =>
+          setProgress({ kind: 'upload', file: i + 1, of: files.length, sent });
+        report(0);
+        const page = await upload<Page>(`/materials/${m.id}/pages`, form, report);
         setPages((prev) => [...prev, page]);
       }
     });
@@ -120,7 +149,13 @@ export function AddMaterial() {
               text: mode === 'text' ? text : article?.text,
               options,
             });
-      setDone(await postJson<Material>(`/materials/${m.id}/process`));
+      const steps = (['grammar', 'words'] as const).filter((s) =>
+        s === 'grammar' ? options.grammar : options.cards,
+      );
+      setProgress({ kind: 'process', steps, current: null });
+      setDone(
+        await processMaterial(m.id, (current) => setProgress({ kind: 'process', steps, current })),
+      );
     });
 
   if (done) {
@@ -261,6 +296,16 @@ export function AddMaterial() {
           <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
             {pages.length === 0 ? 'Добавить страницу' : 'Ещё страница'}
           </button>
+          {progress?.kind === 'upload' && (
+            <div role="status" className="progress">
+              Файл {progress.file} из {progress.of} ·{' '}
+              {progress.sent < 1
+                ? `загрузка ${Math.round(progress.sent * 100)} %`
+                : 'распознаю текст…'}
+              {/* Without a value the bar is indeterminate while the server recognizes the page. */}
+              <progress value={progress.sent < 1 ? progress.sent : undefined} />
+            </div>
+          )}
           <p className="muted">Снимок с камеры или файл: JPG, PDF.</p>
         </>
       )}
@@ -296,11 +341,29 @@ export function AddMaterial() {
         ))}
       </fieldset>
 
+      {progress?.kind === 'process' && (
+        <div role="status" className="progress">
+          <ul className="list">
+            {progress.steps.map((step) => (
+              <li key={step}>
+                {STEP_LABEL[step]}
+                <span className="muted">
+                  {' · '}
+                  {stepState(progress.steps, progress.current, step)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <progress />
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       <button type="button" className="primary" disabled={!canSubmit} onClick={submit}>
-        {mode === 'photo' && pages.length > 0
-          ? `Обработать ${pages.length} ${pageWord(pages.length)}`
-          : 'Обработать'}
+        {progress?.kind === 'process'
+          ? 'Обрабатываю…'
+          : mode === 'photo' && pages.length > 0
+            ? `Обработать ${pages.length} ${pageWord(pages.length)}`
+            : 'Обработать'}
       </button>
       <p className="muted">Слова, которые уже есть в базе, повторно не создаются.</p>
     </>

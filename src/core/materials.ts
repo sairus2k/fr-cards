@@ -264,6 +264,9 @@ export async function retryPage(
   return { n, ...result };
 }
 
+/** The slow steps of processing, reported as each one starts. */
+export type ProcessStage = 'grammar' | 'words';
+
 /**
  * Runs the checked options. Words already in the database only get the material's source:
  * no second card, and the card keeps its deck. New words wait as `pending` cards for review.
@@ -274,6 +277,7 @@ export async function processMaterial(
   id: string,
   ocr: OcrProvider,
   grammar: GrammarExtractor,
+  onStage: (stage: ProcessStage) => void = () => {},
 ): Promise<Material> {
   const row = loadRow(id);
   if (row.status !== 'draft') throw new MaterialError('Material is already processed', 409);
@@ -292,6 +296,7 @@ export async function processMaterial(
 
   let findings: Awaited<ReturnType<GrammarExtractor['extract']>> = [];
   if (row.want_grammar) {
+    onStage('grammar');
     try {
       findings = await grammar.extract({
         text: grammarText,
@@ -310,6 +315,7 @@ export async function processMaterial(
   let counts: { fresh: number; existing: number } | null = null;
   if (row.want_cards) {
     let candidates: Awaited<ReturnType<OcrProvider['extractFromText']>>;
+    onStage('words');
     try {
       candidates = await ocr.extractFromText(text ?? '');
     } catch (err) {

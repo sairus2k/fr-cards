@@ -429,3 +429,13 @@ mark {
 .card-head p {
   margin: 0;
 }
+
+.progress {
+  margin: 8px 0;
+}
+
+.progress progress {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}

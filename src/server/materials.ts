@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { stream } from 'hono/streaming';
 import { z } from 'zod';
 import type { ArticleFetcher } from '../adapters/article/types.ts';
 import type { GrammarExtractor } from '../adapters/grammar/types.ts';
@@ -76,9 +77,27 @@ export function materialsRoutes(
     c.json(await retryPage(c.req.param('id'), Number(c.req.param('n')), ocr)),
   );
 
-  app.post('/:id/process', async (c) =>
-    c.json(await processMaterial(c.req.param('id'), ocr, grammar)),
-  );
+  // Processing takes a while; a client that asks for ndjson gets each stage as it starts.
+  app.post('/:id/process', async (c) => {
+    const id = c.req.param('id');
+    if (!c.req.header('accept')?.includes('application/x-ndjson')) {
+      return c.json(await processMaterial(id, ocr, grammar));
+    }
+    c.header('content-type', 'application/x-ndjson');
+    c.header('cache-control', 'no-cache');
+    // Keeps nginx-style reverse proxies from holding the lines back until the end.
+    c.header('x-accel-buffering', 'no');
+    return stream(c, async (out) => {
+      const send = (event: object) => out.write(`${JSON.stringify(event)}\n`);
+      try {
+        const material = await processMaterial(id, ocr, grammar, (stage) => void send({ stage }));
+        await send({ done: material });
+      } catch (err) {
+        if (!(err instanceof MaterialError)) console.error(err);
+        await send({ error: err instanceof MaterialError ? err.message : 'Processing failed' });
+      }
+    });
+  });
 
   return app;
 }

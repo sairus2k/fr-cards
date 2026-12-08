@@ -257,6 +257,47 @@ describe('materials API', () => {
     expect((await json(await post('/api/materials/nope/process', {}))).status).toBe(404);
   });
 
+  it('streams the processing stages when asked, and a failure as an error line', async () => {
+    const ocr = fakeOcr();
+    ocr.words = [word('trottoir', { gender: 'm' })];
+    const { json, post, app } = await setup(ocr);
+    const stream = (id: string) =>
+      app.request(`/api/materials/${id}/process`, {
+        method: 'POST',
+        headers: { accept: 'application/x-ndjson' },
+      });
+    const lines = async (res: Response) =>
+      (await res.text())
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+    const create = async (options: typeof ALL) =>
+      (
+        await json(
+          await post('/api/materials', { kind: 'text', source: 'Blog', text: 'La rue.', options }),
+        )
+      ).body.id as string;
+
+    const id = await create({ cards: true, test: false, grammar: true });
+    const res = await stream(id);
+    expect(res.headers.get('content-type')).toContain('application/x-ndjson');
+    const events = await lines(res);
+    expect(events.slice(0, 2)).toEqual([{ stage: 'grammar' }, { stage: 'words' }]);
+    expect(events[2].done).toMatchObject({ id, status: 'processed', new_words: 1 });
+    expect(events).toHaveLength(3);
+
+    expect(await lines(await stream(id))).toEqual([{ error: 'Material is already processed' }]);
+
+    ocr.extractFromText = async () => {
+      throw new Error('quota');
+    };
+    const failing = await create({ cards: true, test: false, grammar: false });
+    expect(await lines(await stream(failing))).toEqual([
+      { stage: 'words' },
+      { error: 'Word extraction failed: quota' },
+    ]);
+  });
+
   it('prefills the source from the latest material', async () => {
     const { json, post, app } = await setup();
     await post('/api/materials', {

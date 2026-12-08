@@ -44,6 +44,64 @@ export function postJson<T>(path: string, body: unknown = {}): Promise<T> {
   });
 }
 
+/** Posts a form through XMLHttpRequest, since fetch cannot report how much of the body is sent. */
+export function upload<T>(
+  path: string,
+  form: FormData,
+  onSent: (fraction: number) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api${path}`);
+    xhr.responseType = 'json';
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onSent(e.loaded / e.total);
+    };
+    xhr.upload.onload = () => onSent(1);
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response as T);
+      else reject(new Error(xhr.response?.error ?? `Ошибка ${xhr.status}`));
+    };
+    xhr.onerror = () => reject(new Error('Нет связи с сервером'));
+    xhr.send(form);
+  });
+}
+
+export type ProcessStage = 'grammar' | 'words';
+
+type ProcessEvent = { stage: ProcessStage } | { done: Material } | { error: string };
+
+/** Processes a material and reports each server stage as it starts. */
+export async function processMaterial(
+  id: string,
+  onStage: (stage: ProcessStage) => void,
+): Promise<Material> {
+  const res = await fetch(`/api/materials/${id}/process`, {
+    method: 'POST',
+    headers: { accept: 'application/x-ndjson' },
+  });
+  if (!res.ok || !res.body) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.error ?? `Ошибка ${res.status}`);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      const event = JSON.parse(line) as ProcessEvent;
+      if ('error' in event) throw new Error(event.error);
+      if ('done' in event) return event.done;
+      onStage(event.stage);
+    }
+  }
+  throw new Error('Обработка прервалась');
+}
+
 export interface BookUnit {
   n: number;
   label: string;

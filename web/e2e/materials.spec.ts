@@ -11,6 +11,12 @@ const material = {
   pages: [],
 };
 
+// The process endpoint streams one JSON event per line when the client asks for ndjson.
+const ndjson = (...events: object[]) => ({
+  contentType: 'application/x-ndjson',
+  body: events.map((e) => `${JSON.stringify(e)}\n`).join(''),
+});
+
 test('photo pages show their status, a failed page is retried alone, then the material is processed', async ({
   page,
 }) => {
@@ -39,7 +45,9 @@ test('photo pages show their status, a failed page is retried alone, then the ma
     return r.fulfill({ json: { n: 2, status: 'recognized', text: 'x', error: null } });
   });
   await page.route('**/api/materials/m1/process', (r) =>
-    r.fulfill({ json: { ...material, status: 'processed', new_words: 14, existing_words: 9 } }),
+    r.fulfill(
+      ndjson({ done: { ...material, status: 'processed', new_words: 14, existing_words: 9 } }),
+    ),
   );
 
   await page.goto('/materials/new');
@@ -93,6 +101,98 @@ test('without a source the first page file name becomes the source', async ({ pa
   await expect(page.getByRole('button', { name: 'Обработать 1 страницу' })).toBeEnabled();
 });
 
+test('page uploads say which file of how many is being sent', async ({ page }) => {
+  let release = () => {};
+  let n = 0;
+  await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: 'Blog' } }));
+  await page.route('**/api/materials', (r) => r.fulfill({ status: 201, json: material }));
+  await page.route(
+    '**/api/materials/m1/pages',
+    (r) =>
+      new Promise<void>((done) => {
+        const page = { n: ++n, status: 'recognized', text: 'x', error: null };
+        release = () => {
+          void r.fulfill({ status: 201, json: page });
+          done();
+        };
+      }),
+  );
+
+  await page.goto('/materials/new');
+  await page.getByRole('button', { name: 'Фото' }).click();
+  const file = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from([1, 2]) });
+  await page.getByLabel('Файл страницы').setInputFiles([file('a.jpg'), file('b.jpg')]);
+
+  const status = page.getByRole('status');
+  // A routed request never reports its body as sent, so the switch to «распознаю текст…»
+  // is checked against a real server instead.
+  await expect(status).toHaveText(/^Файл 1 из 2 · загрузка \d+ %$/);
+  release();
+  await expect(status).toHaveText(/^Файл 2 из 2 · /);
+  release();
+  await expect(page.getByText('стр. 2 распознана')).toBeVisible();
+  await expect(status).toBeHidden();
+});
+
+test('processing lists the checked steps and marks each one as the server reports it', async ({
+  page,
+}) => {
+  await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: 'Blog' } }));
+  await page.route('**/api/materials', (r) =>
+    r.fulfill({ status: 201, json: { ...material, id: 't1', kind: 'text' } }),
+  );
+  // A fulfilled route sends its whole body at once, so the stream is stubbed in the page
+  // and the test releases its lines one by one.
+  await page.addInitScript(() => {
+    const w = window as unknown as { push: (line: string | null) => void; calls: number };
+    const realFetch = window.fetch;
+    w.calls = 0;
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/process')) return realFetch(input, init);
+      w.calls++;
+      const body = new ReadableStream({
+        start(c) {
+          w.push = (line) =>
+            line === null ? c.close() : c.enqueue(new TextEncoder().encode(line));
+        },
+      });
+      return Promise.resolve(
+        new Response(body, { headers: { 'content-type': 'application/x-ndjson' } }),
+      );
+    };
+  });
+  const push = (event: object) =>
+    page.evaluate(
+      (line) => (window as unknown as { push: (l: string) => void }).push(line),
+      `${JSON.stringify(event)}\n`,
+    );
+
+  await page.goto('/materials/new');
+  await page.getByLabel('Текст', { exact: true }).fill('Je vais à la boulangerie.');
+  await page.getByLabel('Грамматика из материала').check();
+  await page.getByRole('button', { name: 'Обработать' }).click();
+  await page.waitForFunction(() => (window as unknown as { calls: number }).calls === 1);
+
+  const steps = page.getByRole('status').getByRole('listitem');
+  await expect(steps).toHaveText(['Грамматика · ждёт', 'Слова · ждёт']);
+  await push({ stage: 'grammar' });
+  await expect(steps).toHaveText(['Грамматика · идёт…', 'Слова · ждёт']);
+  await push({ stage: 'words' });
+  await expect(steps).toHaveText(['Грамматика · готово', 'Слова · идёт…']);
+  await push({ error: 'Word extraction failed: quota' });
+  await expect(page.getByRole('alert')).toHaveText('Word extraction failed: quota');
+  await expect(page.getByRole('status')).toBeHidden();
+
+  await page.getByRole('button', { name: 'Обработать' }).click();
+  await page.waitForFunction(() => (window as unknown as { calls: number }).calls === 2);
+  await push({ stage: 'grammar' });
+  await push({ stage: 'words' });
+  await push({
+    done: { ...material, id: 't1', status: 'processed', new_words: 4, existing_words: 1 },
+  });
+  await expect(page.getByText('4 новых слов · 1 уже в базе, дублей нет')).toBeVisible();
+});
+
 test('pasted text is submitted with the checked options only', async ({ page }) => {
   let created = '';
   await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: '' } }));
@@ -101,9 +201,11 @@ test('pasted text is submitted with the checked options only', async ({ page }) 
     return r.fulfill({ status: 201, json: { ...material, id: 't1', kind: 'text' } });
   });
   await page.route('**/api/materials/t1/process', (r) =>
-    r.fulfill({
-      json: { ...material, id: 't1', status: 'processed', new_words: 1, existing_words: 0 },
-    }),
+    r.fulfill(
+      ndjson({
+        done: { ...material, id: 't1', status: 'processed', new_words: 1, existing_words: 0 },
+      }),
+    ),
   );
 
   await page.goto('/materials/new');
@@ -207,9 +309,11 @@ test('a link fills the source with the page title, and a page without text shows
     return r.fulfill({ status: 201, json: { ...material, id: 'l1', kind: 'text' } });
   });
   await page.route('**/api/materials/l1/process', (r) =>
-    r.fulfill({
-      json: { ...material, id: 'l1', status: 'processed', new_words: 3, existing_words: 1 },
-    }),
+    r.fulfill(
+      ndjson({
+        done: { ...material, id: 'l1', status: 'processed', new_words: 3, existing_words: 1 },
+      }),
+    ),
   );
 
   await page.goto('/materials/new');
@@ -249,9 +353,11 @@ test('an audio file is transcribed, the transcript is shown and processed as tex
     return r.fulfill({ status: 201, json: { ...material, id: 'a1', kind: 'text' } });
   });
   await page.route('**/api/materials/a1/process', (r) =>
-    r.fulfill({
-      json: { ...material, id: 'a1', status: 'processed', new_words: 2, existing_words: 0 },
-    }),
+    r.fulfill(
+      ndjson({
+        done: { ...material, id: 'a1', status: 'processed', new_words: 2, existing_words: 0 },
+      }),
+    ),
   );
 
   await page.goto('/materials/new');
