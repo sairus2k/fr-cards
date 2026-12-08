@@ -36,13 +36,22 @@ test('photo pages show their status, a failed page is retried alone, then the ma
       status: 201,
       json:
         attempts === 2
-          ? { n: 2, status: 'failed', text: null, error: 'recognition failed' }
-          : { n: attempts, status: 'recognized', text: 'x', error: null },
+          ? {
+              n: 2,
+              status: 'failed',
+              text: null,
+              error: 'recognition failed',
+              file: 'image',
+              pages: 1,
+            }
+          : { n: attempts, status: 'recognized', text: 'x', error: null, file: 'image', pages: 1 },
     });
   });
   await page.route('**/api/materials/m1/pages/2/retry', (r) => {
     calls.push('retry 2');
-    return r.fulfill({ json: { n: 2, status: 'recognized', text: 'x', error: null } });
+    return r.fulfill({
+      json: { n: 2, status: 'recognized', text: 'x', error: null, file: 'image', pages: 1 },
+    });
   });
   await page.route('**/api/materials/m1', (r) => r.fulfill({ json: material }));
   await page.route('**/api/materials/m1/process', (r) =>
@@ -60,14 +69,14 @@ test('photo pages show their status, a failed page is retried alone, then the ma
   await page.getByRole('button', { name: 'Фото' }).click();
   const file = { name: 'p.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([1, 2, 3]) };
   await page.getByLabel('Файл страницы').setInputFiles(file);
-  await expect(page.getByText('стр. 1 распознана')).toBeVisible();
+  await expect(page.getByText('Файл 1 · фото · распознан')).toBeVisible();
   await page.getByLabel('Файл страницы').setInputFiles(file);
-  await expect(page.getByText('стр. 2 не распознана')).toBeVisible();
+  await expect(page.getByText('Файл 2 · фото · не распознан')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveText('recognition failed');
   await expect(page.getByRole('button', { name: 'Обработать 2 страницы' })).toBeDisabled();
 
   await page.getByRole('button', { name: 'Повторить' }).click();
-  await expect(page.getByText('стр. 2 распознана')).toBeVisible();
+  await expect(page.getByText('Файл 2 · фото · распознан')).toBeVisible();
   expect(calls.filter((c) => c === 'upload')).toHaveLength(2);
 
   await page.getByRole('button', { name: 'Обработать 2 страницы' }).click();
@@ -84,7 +93,10 @@ test('without a source the first page file name becomes the source', async ({ pa
     return r.fulfill({ status: 201, json: { ...material, source } });
   });
   await page.route('**/api/materials/m1/pages', (r) =>
-    r.fulfill({ status: 201, json: { n: 1, status: 'recognized', text: 'x', error: null } }),
+    r.fulfill({
+      status: 201,
+      json: { n: 1, status: 'recognized', text: 'x', error: null, file: 'image', pages: 1 },
+    }),
   );
 
   await page.goto('/materials/new');
@@ -96,7 +108,7 @@ test('without a source the first page file name becomes the source', async ({ pa
     mimeType: 'application/pdf',
     buffer: Buffer.from([1, 2, 3]),
   });
-  await expect(page.getByText('стр. 1 распознана')).toBeVisible();
+  await expect(page.getByText('Файл 1 · фото · распознан')).toBeVisible();
   expect(JSON.parse(created).source).toBe('unite-4.p58');
   await expect(page.getByLabel('Источник')).toHaveValue('unite-4.p58');
   await expect(page.getByRole('button', { name: 'Обработать 1 страницу' })).toBeEnabled();
@@ -112,7 +124,10 @@ test('after the first page the source and options stay editable and are saved be
   );
   await page.route('**/api/materials', (r) => r.fulfill({ status: 201, json: material }));
   await page.route('**/api/materials/m1/pages', (r) =>
-    r.fulfill({ status: 201, json: { n: 1, status: 'recognized', text: 'x', error: null } }),
+    r.fulfill({
+      status: 201,
+      json: { n: 1, status: 'recognized', text: 'x', error: null, file: 'image', pages: 1 },
+    }),
   );
   await page.route('**/api/materials/m1', (r) => {
     calls.push(r.request().method());
@@ -131,7 +146,7 @@ test('after the first page the source and options stay editable and are saved be
   await page
     .getByLabel('Файл страницы')
     .setInputFiles({ name: 'p17.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([1]) });
-  await expect(page.getByText('стр. 1 распознана')).toBeVisible();
+  await expect(page.getByText('Файл 1 · фото · распознан')).toBeVisible();
 
   await expect(page.getByLabel('Источник')).toBeEditable();
   await expect(page.getByLabel('Грамматика из материала')).toBeEnabled();
@@ -158,7 +173,14 @@ test('page uploads say which file of how many is being sent', async ({ page }) =
     '**/api/materials/m1/pages',
     (r) =>
       new Promise<void>((done) => {
-        const page = { n: ++n, status: 'recognized', text: 'x', error: null };
+        const page = {
+          n: ++n,
+          status: 'recognized',
+          text: 'x',
+          error: null,
+          file: 'image',
+          pages: 1,
+        };
         release = () => {
           void r.fulfill({ status: 201, json: page });
           done();
@@ -178,7 +200,7 @@ test('page uploads say which file of how many is being sent', async ({ page }) =
   release();
   await expect(status).toHaveText(/^Файл 2 из 2 · /);
   release();
-  await expect(page.getByText('стр. 2 распознана')).toBeVisible();
+  await expect(page.getByText('Файл 2 · фото · распознан')).toBeVisible();
   await expect(status).toBeHidden();
 });
 
@@ -291,8 +313,8 @@ const processed = {
   test: null,
   created_at: Date.now(),
   pages: [
-    { n: 1, status: 'recognized', text: 'x', error: null },
-    { n: 2, status: 'recognized', text: 'y', error: null },
+    { n: 1, status: 'recognized', text: 'x', error: null, file: 'image', pages: 1 },
+    { n: 2, status: 'recognized', text: 'y', error: null, file: 'image', pages: 1 },
   ],
 };
 
@@ -304,8 +326,8 @@ test('the materials list opens a material with its pending work', async ({ page 
   await page.getByRole('link', { name: /Édito A1 · Unité 4/ }).click();
 
   await expect(page.getByRole('heading', { name: 'Édito A1 · Unité 4, p. 58–59' })).toBeVisible();
-  await expect(page.getByText('Фото ·')).toBeVisible();
-  await expect(page.getByText('стр. 2 распознана')).toBeVisible();
+  await expect(page.getByText(/^Фото · /)).toBeVisible();
+  await expect(page.getByText('Файл 2 · фото · распознан')).toBeVisible();
   await expect(page.getByText('14 новых слов · 9 уже в базе, дублей нет')).toBeVisible();
   await expect(page.getByText('12 слов ждут ревью')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Карточки Anki' })).toHaveAttribute(
@@ -468,8 +490,8 @@ const draft = {
   pending_grammar: 0,
   test: null,
   pages: [
-    { n: 1, status: 'recognized', text: 'x', error: null },
-    { n: 2, status: 'failed', text: null, error: 'recognition failed' },
+    { n: 1, status: 'recognized', text: 'x', error: null, file: 'image', pages: 1 },
+    { n: 2, status: 'failed', text: null, error: 'recognition failed', file: 'image', pages: 1 },
   ],
 };
 
@@ -487,7 +509,9 @@ test('a draft is continued from its screen with its pages, source and options', 
     return r.fulfill({ json: draft });
   });
   await page.route('**/api/materials/d1/pages/2/retry', (r) =>
-    r.fulfill({ json: { n: 2, status: 'recognized', text: 'y', error: null } }),
+    r.fulfill({
+      json: { n: 2, status: 'recognized', text: 'y', error: null, file: 'image', pages: 1 },
+    }),
   );
   await page.route('**/api/materials/d1/process', (r) => {
     calls.push('process');
@@ -503,14 +527,14 @@ test('a draft is continued from its screen with its pages, source and options', 
 
   await expect(page.getByRole('button', { name: 'Фото' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Текст' })).toBeDisabled();
-  await expect(page.getByText('стр. 1 распознана')).toBeVisible();
-  await expect(page.getByText('стр. 2 не распознана')).toBeVisible();
+  await expect(page.getByText('Файл 1 · фото · распознан')).toBeVisible();
+  await expect(page.getByText('Файл 2 · фото · не распознан')).toBeVisible();
   await expect(page.getByLabel('Источник')).toHaveValue('Édito A1 · Unité 2');
   await expect(page.getByLabel('Тест на понимание')).not.toBeChecked();
   await expect(page.getByLabel('Грамматика из материала')).toBeChecked();
 
   await page.getByRole('button', { name: 'Повторить' }).click();
-  await expect(page.getByText('стр. 2 распознана')).toBeVisible();
+  await expect(page.getByText('Файл 2 · фото · распознан')).toBeVisible();
   await page.getByRole('button', { name: 'Обработать 2 страницы' }).click();
   await expect(page.getByText('7 новых слов · 2 уже в базе, дублей нет')).toBeVisible();
   expect(calls).toEqual([
@@ -551,4 +575,54 @@ test('a processed material offers neither continuing nor deleting', async ({ pag
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Продолжить' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Удалить черновик' })).toHaveCount(0);
+});
+
+test('a PDF is listed as one file with its page count, and the pages add up', async ({ page }) => {
+  let n = 0;
+  await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: 'Unité 0' } }));
+  await page.route('**/api/materials', (r) => r.fulfill({ status: 201, json: material }));
+  await page.route('**/api/materials/m1/pages', (r) => {
+    n++;
+    const file = n === 2 ? { file: 'image', pages: 1 } : { file: 'pdf', pages: n === 1 ? 6 : null };
+    return r.fulfill({
+      status: 201,
+      json: { n, status: 'recognized', text: 'x', error: null, ...file },
+    });
+  });
+
+  await page.goto('/materials/new');
+  await page.getByRole('button', { name: 'Фото' }).click();
+  const pick = (name: string, mimeType: string) =>
+    page.getByLabel('Файл страницы').setInputFiles({ name, mimeType, buffer: Buffer.from([1]) });
+  await pick('unite-0.pdf', 'application/pdf');
+  await expect(page.getByText('Файл 1 · PDF, 6 стр. · распознан')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Обработать 6 страниц' })).toBeEnabled();
+  await pick('extra.jpg', 'image/jpeg');
+  await expect(page.getByText('Файл 2 · фото · распознан')).toBeVisible();
+  await pick('broken.pdf', 'application/pdf');
+  await expect(page.getByText('Файл 3 · PDF · распознан')).toBeVisible();
+  // A PDF whose pages could not be counted counts as one.
+  await expect(page.getByRole('button', { name: 'Обработать 8 страниц' })).toBeEnabled();
+});
+
+test('the material screen names its type from its files', async ({ page }) => {
+  const file = (n: number, kind: 'pdf' | 'image', pages: number) => ({
+    n,
+    status: 'recognized',
+    text: 'x',
+    error: null,
+    file: kind,
+    pages,
+  });
+  let pages = [file(1, 'pdf', 6)];
+  await page.route('**/api/materials/m2', (r) => r.fulfill({ json: { ...processed, pages } }));
+
+  await page.goto('/materials/m2');
+  await expect(page.getByText(/^PDF · /)).toBeVisible();
+  await expect(page.getByText('Файл 1 · PDF, 6 стр. · распознан')).toBeVisible();
+
+  pages = [file(1, 'pdf', 6), file(2, 'image', 1)];
+  await page.reload();
+  await expect(page.getByText(/^Фото и PDF · /)).toBeVisible();
+  await expect(page.getByText('Файл 2 · фото · распознан')).toBeVisible();
 });

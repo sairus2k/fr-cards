@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, type Material as MaterialView } from '../api.ts';
+import { fileLabel, materialKindLabel } from '../labels.ts';
 import { plural } from '../plural.ts';
-
-const KIND = { text: 'Текст', photo: 'Фото' };
-const PAGE_STATUS = { recognized: 'распознана', failed: 'не распознана' };
 
 export function Material() {
   const { id } = useParams();
@@ -39,14 +37,13 @@ export function Material() {
         <>
           <h1>{material.source}</h1>
           <p className="muted">
-            {KIND[material.kind]} · {new Date(material.created_at).toLocaleDateString('ru-RU')}
+            {materialKindLabel(material)} ·{' '}
+            {new Date(material.created_at).toLocaleDateString('ru-RU')}
           </p>
           {material.pages.length > 0 && (
             <ul className="list">
               {material.pages.map((p) => (
-                <li key={p.n}>
-                  стр. {p.n} {PAGE_STATUS[p.status]}
-                </li>
+                <li key={p.n}>{fileLabel(p)}</li>
               ))}
             </ul>
           )}

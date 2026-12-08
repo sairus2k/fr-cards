@@ -5,6 +5,7 @@ import { llmProviders } from '../adapters/llm/index.ts';
 import { migrate } from '../core/db.ts';
 import { seedGrammarCatalog } from '../core/grammar.ts';
 import { refreshHardWord } from '../core/hard-word.ts';
+import { countStoredPdfPages } from '../core/materials.ts';
 import { config } from '../lib/config.ts';
 import { log } from '../lib/log.ts';
 import { createApp } from './app.ts';
@@ -14,6 +15,8 @@ const RETRY_INTERVAL_MS = 10 * 60 * 1000;
 
 migrate();
 seedGrammarCatalog();
+// PDFs uploaded before page counts were stored; cheap once they are all counted.
+void countStoredPdfPages();
 
 const providers = llmProviders();
 const app = createApp({

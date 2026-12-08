@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
+import { PDFDocument } from 'pdf-lib';
 import { ulid } from 'ulid';
 import { extractArticle } from '../adapters/article/extract.ts';
 import type { ArticleFetcher } from '../adapters/article/types.ts';
@@ -26,6 +28,52 @@ export interface MaterialPage {
   status: 'recognized' | 'failed';
   text: string | null;
   error: string | null;
+  file: 'pdf' | 'image';
+  /** Pages in the file; null for a PDF that could not be read. */
+  pages: number | null;
+}
+
+interface PageRow {
+  n: number;
+  status: MaterialPage['status'];
+  text: string | null;
+  error: string | null;
+  path: string;
+  page_count: number | null;
+}
+
+function toPage({ path, page_count, ...page }: PageRow): MaterialPage {
+  const file = extname(path).toLowerCase() === '.pdf' ? 'pdf' : 'image';
+  const pages = file === 'image' ? 1 : page_count ? page_count : null;
+  return { ...page, file, pages };
+}
+
+/** 0 when pdf-lib cannot read the file; the OCR may still manage it. */
+async function pdfPageCount(data: Uint8Array): Promise<number> {
+  try {
+    const pdf = await PDFDocument.load(data, { ignoreEncryption: true, updateMetadata: false });
+    return pdf.getPageCount();
+  } catch {
+    return 0;
+  }
+}
+
+/** Counts the pages of PDFs stored before the count existed; returns how many it counted. */
+export async function countStoredPdfPages(): Promise<number> {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      "SELECT material_id, n, path FROM material_pages WHERE page_count IS NULL AND lower(path) LIKE '%.pdf'",
+    )
+    .all() as { material_id: string; n: number; path: string }[];
+  const update = db.prepare(
+    'UPDATE material_pages SET page_count = ? WHERE material_id = ? AND n = ?',
+  );
+  for (const row of rows) {
+    const data = await readFile(resolveMediaPath(row.path)).catch(() => null);
+    update.run(data ? await pdfPageCount(data) : 0, row.material_id, row.n);
+  }
+  return rows.length;
 }
 
 /** The comprehension test of a material, once it has been built. */
@@ -103,8 +151,11 @@ interface MaterialRow {
 
 function toMaterial(row: MaterialRow): Material {
   const pages = getDb()
-    .prepare('SELECT n, status, text, error FROM material_pages WHERE material_id = ? ORDER BY n')
-    .all(row.id) as MaterialPage[];
+    .prepare(
+      'SELECT n, status, text, error, path, page_count FROM material_pages WHERE material_id = ? ORDER BY n',
+    )
+    .all(row.id)
+    .map((p) => toPage(p as PageRow));
   const { pending } = getDb()
     .prepare(
       'SELECT COUNT(*) AS pending FROM material_cards WHERE material_id = ? AND decision IS NULL',
@@ -289,11 +340,21 @@ export async function addPage(
   const path = join(dir, `${next}${ext}`);
   writeFileSync(path, file.data);
 
+  const pageCount = ext === '.pdf' ? await pdfPageCount(file.data) : 1;
   const result = await recognize(path, ocr);
   db.prepare(
-    'INSERT INTO material_pages (material_id, n, path, status, text, error) VALUES (?, ?, ?, ?, ?, ?)',
-  ).run(materialId, next, toMediaPath(path), result.status, result.text, result.error);
-  return { n: next, ...result };
+    'INSERT INTO material_pages (material_id, n, path, status, text, error, page_count) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).run(materialId, next, toMediaPath(path), result.status, result.text, result.error, pageCount);
+  return loadPage(materialId, next);
+}
+
+function loadPage(materialId: string, n: number): MaterialPage {
+  const row = getDb()
+    .prepare(
+      'SELECT n, status, text, error, path, page_count FROM material_pages WHERE material_id = ? AND n = ?',
+    )
+    .get(materialId, n) as PageRow;
+  return toPage(row);
 }
 
 /** Recognizes one page again; the other pages are left as they are. */
@@ -309,7 +370,7 @@ export async function retryPage(
       'UPDATE material_pages SET status = ?, text = ?, error = ? WHERE material_id = ? AND n = ?',
     )
     .run(result.status, result.text, result.error, materialId, n);
-  return { n, ...result };
+  return loadPage(materialId, n);
 }
 
 /** The slow steps of processing, reported as each one starts. */

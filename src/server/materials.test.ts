@@ -1,6 +1,7 @@
 import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PDFDocument } from 'pdf-lib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ArticleFetcher } from '../adapters/article/types.ts';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
@@ -242,6 +243,57 @@ describe('materials API', () => {
     ]);
     expect(existsSync(join(tempDir, 'data/media/materials', id, '1.jpg'))).toBe(true);
     expect((await json(await app.request('/api/materials'))).body.length).toBeGreaterThan(0);
+  });
+
+  it('lists each file with its type and, for a PDF, its page count', async () => {
+    const { json, post, app, db } = await setup();
+    const pdf = await PDFDocument.create();
+    for (let i = 0; i < 3; i++) pdf.addPage();
+    const send = (id: string, name: string, data: Uint8Array) => {
+      const form = new FormData();
+      form.set('file', new File([data], name));
+      return app.request(`/api/materials/${id}/pages`, { method: 'POST', body: form });
+    };
+    const m = await json(
+      await post('/api/materials', { kind: 'photo', source: 'Unité 0', options: ALL }),
+    );
+    const id = m.body.id;
+
+    expect((await json(await send(id, 'unit.pdf', await pdf.save()))).body).toMatchObject({
+      n: 1,
+      file: 'pdf',
+      pages: 3,
+    });
+    expect((await json(await send(id, 'photo.jpg', new Uint8Array([1, 2])))).body).toMatchObject({
+      n: 2,
+      file: 'image',
+      pages: 1,
+    });
+    // A file pdf-lib cannot read still counts as a PDF; its page count is unknown.
+    expect((await json(await send(id, 'broken.pdf', new Uint8Array([1, 2])))).body).toMatchObject({
+      n: 3,
+      file: 'pdf',
+      pages: null,
+    });
+
+    // Pages stored before the count existed get it when the server starts.
+    db.getDb().prepare('UPDATE material_pages SET page_count = NULL WHERE material_id = ?').run(id);
+    const { countStoredPdfPages } = await import('../core/materials.ts');
+    expect(await countStoredPdfPages()).toBe(2);
+    const read = await json(await app.request(`/api/materials/${id}`));
+    expect(
+      read.body.pages.map((p: { file: string; pages: number | null }) => [p.file, p.pages]),
+    ).toEqual([
+      ['pdf', 3],
+      ['image', 1],
+      ['pdf', null],
+    ]);
+    expect(
+      db
+        .getDb()
+        .prepare('SELECT page_count FROM material_pages WHERE material_id = ? AND n = 1')
+        .get(id),
+    ).toEqual({ page_count: 3 });
   });
 
   it('rejects unsupported files and invalid input', async () => {

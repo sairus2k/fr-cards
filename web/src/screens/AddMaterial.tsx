@@ -9,6 +9,7 @@ import {
   processMaterial,
   upload,
 } from '../api.ts';
+import { fileLabel, pageTotal } from '../labels.ts';
 
 type Mode = 'text' | 'photo' | 'audio' | 'link';
 
@@ -17,11 +18,6 @@ const MODE_LABEL: Record<Mode, string> = {
   photo: 'Фото',
   audio: 'Аудио',
   link: 'Ссылка',
-};
-
-const PAGE_LABEL: Record<Page['status'], string> = {
-  recognized: 'распознана',
-  failed: 'не распознана',
 };
 
 // In the order the server runs them.
@@ -295,9 +291,7 @@ export function AddMaterial() {
           <ul className="list">
             {pages.map((p) => (
               <li key={p.n}>
-                <span>
-                  стр. {p.n} {PAGE_LABEL[p.status]}
-                </span>
+                <span>{fileLabel(p)}</span>
                 {p.status === 'failed' && (
                   <>
                     <div role="alert">{p.error}</div>
@@ -389,7 +383,7 @@ export function AddMaterial() {
         {progress?.kind === 'process'
           ? 'Обрабатываю…'
           : mode === 'photo' && pages.length > 0
-            ? `Обработать ${pages.length} ${pageWord(pages.length)}`
+            ? `Обработать ${pageTotal(pages)} ${pageWord(pageTotal(pages))}`
             : 'Обработать'}
       </button>
       <p className="muted">Слова, которые уже есть в базе, повторно не создаются.</p>

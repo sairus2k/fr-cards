@@ -1,8 +1,12 @@
+/** One uploaded file of a photo material: a photo or a PDF of several pages. */
 export interface Page {
   n: number;
   status: 'recognized' | 'failed';
   text: string | null;
   error: string | null;
+  file: 'pdf' | 'image';
+  /** Pages in the file; null for a PDF the server could not count. */
+  pages: number | null;
 }
 
 export interface Material {
