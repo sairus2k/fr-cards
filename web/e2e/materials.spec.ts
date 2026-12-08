@@ -66,18 +66,31 @@ test('photo pages show their status, a failed page is retried alone, then the ma
   expect(calls[0]).toContain('"kind":"photo"');
 });
 
-test('without a source the page button says why it is disabled', async ({ page }) => {
+test('without a source the first page file name becomes the source', async ({ page }) => {
+  let created = '';
   await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: '' } }));
+  await page.route('**/api/materials', (r) => {
+    created = r.request().postData() ?? '';
+    const { source } = JSON.parse(created);
+    return r.fulfill({ status: 201, json: { ...material, source } });
+  });
+  await page.route('**/api/materials/m1/pages', (r) =>
+    r.fulfill({ status: 201, json: { n: 1, status: 'recognized', text: 'x', error: null } }),
+  );
 
   await page.goto('/materials/new');
   await page.getByRole('button', { name: 'Фото' }).click();
-  const add = page.getByRole('button', { name: 'Добавить страницу' });
-  await expect(add).toBeDisabled();
-  await expect(page.getByText('Сначала укажите источник ниже.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Добавить страницу' })).toBeEnabled();
 
-  await page.getByLabel('Источник').fill('Édito A1 · Unité 4');
-  await expect(add).toBeEnabled();
-  await expect(page.getByText('Сначала укажите источник ниже.')).toBeHidden();
+  await page.getByLabel('Файл страницы').setInputFiles({
+    name: 'unite-4.p58.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from([1, 2, 3]),
+  });
+  await expect(page.getByText('стр. 1 распознана')).toBeVisible();
+  expect(JSON.parse(created).source).toBe('unite-4.p58');
+  await expect(page.getByLabel('Источник')).toHaveValue('unite-4.p58');
+  await expect(page.getByRole('button', { name: 'Обработать 1 страницу' })).toBeEnabled();
 });
 
 test('pasted text is submitted with the checked options only', async ({ page }) => {

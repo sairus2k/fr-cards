@@ -45,10 +45,16 @@ export function AddMaterial() {
   }, []);
 
   // The material is created with the first page, so the source and options are fixed by then.
-  async function ensureMaterial(): Promise<Material> {
+  // An empty source falls back to the first file's name, as audio does with its title.
+  async function ensureMaterial(fallback = ''): Promise<Material> {
     if (material) return material;
-    const created = await postJson<Material>('/materials', { kind: 'photo', source, options });
+    const created = await postJson<Material>('/materials', {
+      kind: 'photo',
+      source: source.trim() || fallback,
+      options,
+    });
     setMaterial(created);
+    setSource(created.source);
     return created;
   }
 
@@ -67,7 +73,7 @@ export function AddMaterial() {
   // An array: the input's FileList is emptied when the input is reset after the pick.
   const addFiles = (files: File[]) =>
     run(async () => {
-      const m = await ensureMaterial();
+      const m = await ensureMaterial((files[0]?.name ?? '').replace(/\.[^.]+$/, ''));
       for (const file of files) {
         const form = new FormData();
         form.set('file', file);
@@ -252,14 +258,9 @@ export function AddMaterial() {
               e.target.value = '';
             }}
           />
-          <button
-            type="button"
-            disabled={busy || source.trim() === ''}
-            onClick={() => fileInput.current?.click()}
-          >
+          <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
             {pages.length === 0 ? 'Добавить страницу' : 'Ещё страница'}
           </button>
-          {source.trim() === '' && <p className="muted">Сначала укажите источник ниже.</p>}
           <p className="muted">Снимок с камеры или файл: JPG, PDF.</p>
         </>
       )}
