@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { OcrProvider } from '../adapters/ocr/types.ts';
-import { advanceBook, BookError, createBook, currentBook } from '../core/books.ts';
+import { advanceBook, BookError, createBook, currentBook, moveBookCursor } from '../core/books.ts';
 
 export function booksRoutes(ocr: OcrProvider): Hono {
   const app = new Hono();
@@ -32,6 +32,12 @@ export function booksRoutes(ocr: OcrProvider): Hono {
   });
 
   app.post('/:id/advance', (c) => c.json(advanceBook(c.req.param('id'))));
+
+  app.post('/:id/cursor', async (c) => {
+    const body = await c.req.json().catch(() => null);
+    if (typeof body?.unit !== 'number') return c.json({ error: 'Invalid unit' }, 422);
+    return c.json(moveBookCursor(c.req.param('id'), body.unit));
+  });
 
   return app;
 }

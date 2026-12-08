@@ -139,6 +139,13 @@ button.primary {
   width: 100%;
 }
 
+button.small {
+  display: block;
+  margin-top: 6px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
+
 [role="alert"] {
   color: #b91c1c;
 }

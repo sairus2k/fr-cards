@@ -252,6 +252,16 @@ export function advanceBook(id: string): Book {
   return getBook(id);
 }
 
+/** Puts the cursor on any unit, earlier ones included: it only decides which units are reached. */
+export function moveBookCursor(id: string, unit: number): Book {
+  const book = getBook(id);
+  if (!Number.isInteger(unit) || unit < 1 || unit > book.units.length) {
+    throw new BookError(`Unit must be between 1 and ${book.units.length}`, 422);
+  }
+  getDb().prepare('UPDATE books SET current_unit = ? WHERE id = ?').run(unit, id);
+  return getBook(id);
+}
+
 /** «Book · Unité N» of the cursor, the prefix of a material's source. */
 export function currentUnitSource(): string | null {
   const book = currentBook();

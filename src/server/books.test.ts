@@ -134,6 +134,28 @@ describe('books API', () => {
     expect((await json(await post(`/api/books/${book.id}/advance`, {}))).status).toBe(409);
   });
 
+  it('moves the cursor to any unit, back included, but not outside the book', async () => {
+    const { json, post } = await setup();
+    const book = (await json(await post('/api/books', { title: 'Jump', text: 'x' }))).body;
+    const move = async (unit: unknown) =>
+      json(await post(`/api/books/${book.id}/cursor`, { unit }));
+
+    let res = await move(4);
+    expect(res.body.current_unit).toBe(4);
+    res = await move(2);
+    expect(res.status).toBe(200);
+    expect(res.body.units.map((u: { state: string }) => u.state)).toEqual([
+      'past',
+      'current',
+      'future',
+      'future',
+      'future',
+    ]);
+    for (const bad of [0, 6, 2.5, '3']) expect((await move(bad)).status).toBe(422);
+    expect((await move(1)).body.current_unit).toBe(1);
+    expect((await json(await post('/api/books/nope/cursor', { unit: 1 }))).status).toBe(404);
+  });
+
   it('marks a past unit as passed or counts its aspects that are not closed', async () => {
     const { json, post, db } = await setup();
     const { closeAspect } = await import('../core/grammar-progress.ts');

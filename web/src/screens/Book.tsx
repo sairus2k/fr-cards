@@ -33,12 +33,17 @@ export function Book() {
       });
   }, []);
 
-  async function advance() {
+  // Without a unit: one step forward. With one: straight there, earlier units included.
+  async function move(unit?: number) {
     if (!book) return;
     setBusy(true);
     setError(null);
     try {
-      setBook(await postJson<BookData>(`/books/${book.id}/advance`));
+      setBook(
+        unit === undefined
+          ? await postJson<BookData>(`/books/${book.id}/advance`)
+          : await postJson<BookData>(`/books/${book.id}/cursor`, { unit }),
+      );
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -126,6 +131,17 @@ export function Book() {
                   </div>
                 )}
                 <Unmatched unit={u} />
+                {u.state !== 'current' && (
+                  <button
+                    type="button"
+                    className="small"
+                    disabled={busy}
+                    aria-label={`${u.label}: я здесь`}
+                    onClick={() => void move(u.n)}
+                  >
+                    Я здесь
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -134,7 +150,7 @@ export function Book() {
             ты до них дойдёшь.
           </p>
           {next && (
-            <button type="button" className="primary" disabled={busy} onClick={advance}>
+            <button type="button" className="primary" disabled={busy} onClick={() => void move()}>
               Перейти к {next.label}
             </button>
           )}

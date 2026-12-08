@@ -146,3 +146,29 @@ test('the import asks for the contents when there is neither text nor a photo', 
   await page.getByRole('button', { name: 'Загрузить' }).click();
   await expect(page.getByRole('alert')).toHaveText('Добавь фото оглавления или вставь его текст.');
 });
+
+test('the cursor goes back to an earlier unit, or ahead to any later one', async ({ page }) => {
+  const moves: unknown[] = [];
+  await page.route('**/api/books/current', (r) => r.fulfill({ json: book }));
+  await page.route('**/api/books/b1/cursor', (r) => {
+    const { unit: n } = r.request().postDataJSON();
+    moves.push(n);
+    const units = book.units.map((u) => ({
+      ...u,
+      state: u.n < n ? 'past' : u.n === n ? 'current' : 'future',
+    }));
+    return r.fulfill({ json: { ...book, current_unit: n, units } });
+  });
+
+  await page.goto('/book');
+  // The current unit has no button of its own.
+  await expect(page.getByRole('button', { name: 'Unité 4: я здесь' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Unité 2: я здесь' }).click();
+  await expect(page.getByText('2 / 5')).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Unité 2' })).toContainText(
+    '— Я здесь',
+  );
+  await page.getByRole('button', { name: 'Unité 5: я здесь' }).click();
+  await expect(page.getByText('5 / 5')).toBeVisible();
+  expect(moves).toEqual([2, 5]);
+});
