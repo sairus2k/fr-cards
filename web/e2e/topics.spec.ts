@@ -124,3 +124,14 @@ test('without a recheck there is no banner, and without a goal the screen says s
   await expect(page.getByText('Повторная проверка')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Книга' })).toHaveAttribute('href', '/book');
 });
+
+test('without topics the screen links to the table of contents upload', async ({ page }) => {
+  await page.route('**/api/topics', (r) =>
+    r.fulfill({ json: { book: null, goal: null, recheck: null, topics: [] } }),
+  );
+  await page.goto('/topics');
+  await expect(page.getByRole('link', { name: 'Загрузить оглавление' })).toHaveAttribute(
+    'href',
+    '/book/new',
+  );
+});

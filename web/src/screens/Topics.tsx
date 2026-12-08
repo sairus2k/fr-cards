@@ -141,7 +141,14 @@ export function Topics() {
         </ul>
       )}
       {data && data.topics.length === 0 && (
-        <p className="empty">Тем пока нет: загрузи оглавление учебника, и они появятся.</p>
+        <>
+          <p className="empty">Тем пока нет: загрузи оглавление учебника, и они появятся.</p>
+          {!data.book && (
+            <Link to="/book/new" className="button">
+              Загрузить оглавление
+            </Link>
+          )}
+        </>
       )}
     </>
   );
