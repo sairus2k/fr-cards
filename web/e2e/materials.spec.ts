@@ -185,10 +185,16 @@ test('page uploads say which file of how many is being sent', async ({ page }) =
 test('processing lists the checked steps and marks each one as the server reports it', async ({
   page,
 }) => {
+  const calls: string[] = [];
   await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: 'Blog' } }));
-  await page.route('**/api/materials', (r) =>
-    r.fulfill({ status: 201, json: { ...material, id: 't1', kind: 'text' } }),
-  );
+  await page.route('**/api/materials', (r) => {
+    calls.push('create');
+    return r.fulfill({ status: 201, json: { ...material, id: 't1', kind: 'text' } });
+  });
+  await page.route('**/api/materials/t1', (r) => {
+    calls.push(`update ${r.request().postDataJSON().text}`);
+    return r.fulfill({ json: { ...material, id: 't1', kind: 'text' } });
+  });
   // A fulfilled route sends its whole body at once, so the stream is stubbed in the page
   // and the test releases its lines one by one.
   await page.addInitScript(() => {
@@ -239,6 +245,8 @@ test('processing lists the checked steps and marks each one as the server report
     done: { ...material, id: 't1', status: 'processed', new_words: 4, existing_words: 1 },
   });
   await expect(page.getByText('4 новых слов · 1 уже в базе, дублей нет')).toBeVisible();
+  // The retry reuses the material the first attempt created.
+  expect(calls).toEqual(['create', 'update Je vais à la boulangerie.']);
 });
 
 test('pasted text is submitted with the checked options only', async ({ page }) => {
@@ -464,4 +472,102 @@ test('the material hub shows the hard word of the week, and works without one', 
   await page.reload();
   await expect(page.getByText('14 новых слов · 9 уже в базе, дублей нет')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Трудное слово недели' })).toHaveCount(0);
+});
+
+const draft = {
+  ...material,
+  id: 'd1',
+  source: 'Édito A1 · Unité 2',
+  options: { cards: true, test: false, grammar: true },
+  created_at: Date.now(),
+  pending_cards: 0,
+  pending_grammar: 0,
+  test: null,
+  pages: [
+    { n: 1, status: 'recognized', text: 'x', error: null },
+    { n: 2, status: 'failed', text: null, error: 'recognition failed' },
+  ],
+};
+
+test('a draft is continued from its screen with its pages, source and options', async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  await page.route('**/api/hard-word', (r) => r.fulfill({ json: null }));
+  await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: 'Autre' } }));
+  await page.route('**/api/materials', (r) => {
+    calls.push('create');
+    return r.fulfill({ status: 201, json: material });
+  });
+  await page.route('**/api/materials/d1', (r) => {
+    if (r.request().method() === 'PATCH') calls.push(`PATCH ${r.request().postData()}`);
+    return r.fulfill({ json: draft });
+  });
+  await page.route('**/api/materials/d1/pages/2/retry', (r) =>
+    r.fulfill({ json: { n: 2, status: 'recognized', text: 'y', error: null } }),
+  );
+  await page.route('**/api/materials/d1/process', (r) => {
+    calls.push('process');
+    return r.fulfill(
+      ndjson({ done: { ...draft, status: 'processed', new_words: 7, existing_words: 2 } }),
+    );
+  });
+
+  await page.goto('/materials/d1');
+  await expect(page.getByRole('button', { name: 'Удалить черновик' })).toBeVisible();
+  await page.getByRole('link', { name: 'Продолжить' }).click();
+  await expect(page).toHaveURL('/materials/new?draft=d1');
+
+  await expect(page.getByRole('button', { name: 'Фото' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Текст' })).toBeDisabled();
+  await expect(page.getByText('стр. 1 распознана')).toBeVisible();
+  await expect(page.getByText('стр. 2 не распознана')).toBeVisible();
+  await expect(page.getByLabel('Источник')).toHaveValue('Édito A1 · Unité 2');
+  await expect(page.getByLabel('Тест на понимание')).not.toBeChecked();
+  await expect(page.getByLabel('Грамматика из материала')).toBeChecked();
+
+  await page.getByRole('button', { name: 'Повторить' }).click();
+  await expect(page.getByText('стр. 2 распознана')).toBeVisible();
+  await page.getByRole('button', { name: 'Обработать 2 страницы' }).click();
+  await expect(page.getByText('7 новых слов · 2 уже в базе, дублей нет')).toBeVisible();
+  expect(calls).toEqual([
+    `PATCH ${JSON.stringify({ source: 'Édito A1 · Unité 2', options: draft.options })}`,
+    'process',
+  ]);
+});
+
+test('a draft is deleted from its screen after a confirmation', async ({ page }) => {
+  let deleted = 0;
+  await page.route('**/api/hard-word', (r) => r.fulfill({ json: null }));
+  await page.route('**/api/materials/d1', (r) => {
+    if (r.request().method() === 'DELETE') {
+      deleted++;
+      return r.fulfill({ status: 204 });
+    }
+    return r.fulfill({ json: draft });
+  });
+  await page.route('**/api/materials', (r) => r.fulfill({ json: [] }));
+
+  await page.goto('/materials/d1');
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByRole('button', { name: 'Удалить черновик' }).click();
+  await expect(page).toHaveURL('/materials/d1');
+  expect(deleted).toBe(0);
+
+  page.once('dialog', (d) => {
+    expect(d.message()).toBe('Удалить черновик «Édito A1 · Unité 2» вместе со страницами?');
+    void d.accept();
+  });
+  await page.getByRole('button', { name: 'Удалить черновик' }).click();
+  await expect(page).toHaveURL('/materials');
+  expect(deleted).toBe(1);
+});
+
+test('a processed material offers neither continuing nor deleting', async ({ page }) => {
+  await page.route('**/api/hard-word', (r) => r.fulfill({ json: null }));
+  await page.route('**/api/materials/m2', (r) => r.fulfill({ json: processed }));
+  await page.goto('/materials/m2');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Продолжить' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Удалить черновик' })).toHaveCount(0);
 });

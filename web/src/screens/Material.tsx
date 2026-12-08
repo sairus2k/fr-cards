@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { api, type HardWord, type Material as MaterialView } from '../api.ts';
 import { plural } from '../plural.ts';
 
@@ -26,6 +26,18 @@ export function Material() {
   }, []);
 
   const processed = material?.status === 'processed';
+  const navigate = useNavigate();
+
+  async function deleteDraft() {
+    if (!material) return;
+    if (!window.confirm(`Удалить черновик «${material.source}» вместе со страницами?`)) return;
+    try {
+      await api(`/materials/${material.id}`, { method: 'DELETE' });
+      navigate('/materials');
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
 
   return (
     <>
@@ -56,7 +68,17 @@ export function Material() {
             Добавить
           </Link>
 
-          {!processed && <p className="muted">Не обработан</p>}
+          {!processed && (
+            <>
+              <p className="muted">Не обработан</p>
+              <Link to={`/materials/new?draft=${material.id}`} className="button">
+                Продолжить
+              </Link>
+              <button type="button" onClick={() => void deleteDraft()}>
+                Удалить черновик
+              </button>
+            </>
+          )}
           {material.new_words !== null && (
             <p>
               {material.new_words} новых слов · {material.existing_words} уже в базе, дублей нет

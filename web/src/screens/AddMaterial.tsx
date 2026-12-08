@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import {
   api,
   type Material,
@@ -62,12 +62,29 @@ export function AddMaterial() {
   const [done, setDone] = useState<Material | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const draftId = useSearchParams()[0].get('draft');
 
   useEffect(() => {
+    if (draftId) return;
     api<{ source: string }>('/materials/defaults')
       .then((d) => setSource((current) => current || d.source))
       .catch(() => {});
-  }, []);
+  }, [draftId]);
+
+  // A draft left before processing comes back with everything it already has on the server.
+  useEffect(() => {
+    if (!draftId) return;
+    api<Material>(`/materials/${draftId}`)
+      .then((m) => {
+        setMaterial(m);
+        setPages(m.pages);
+        setSource(m.source);
+        setOptions(m.options);
+        setMode(m.kind);
+        setText(m.text ?? '');
+      })
+      .catch((err: Error) => setError(err.message));
+  }, [draftId]);
 
   // The material is created with the first page; its source and options are saved again
   // before processing, so they stay editable. An empty source falls back to the first file's
@@ -139,21 +156,27 @@ export function AddMaterial() {
       setSource((current) => current || loaded.title);
     });
 
+  // An existing material (photo pages, a continued draft, a failed attempt) is updated and
+  // processed again, so a retry never leaves a second material behind.
   const submit = () =>
     run(async () => {
-      const m =
-        mode === 'photo'
-          ? await api<Material>(`/materials/${(await ensureMaterial()).id}`, {
-              method: 'PATCH',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ source, options }),
-            })
-          : await postJson<Material>('/materials', {
-              kind: 'text',
-              source,
-              text: mode === 'text' ? text : article?.text,
-              options,
-            });
+      const draftText = mode === 'photo' ? undefined : mode === 'text' ? text : article?.text;
+      let m = mode === 'photo' ? await ensureMaterial() : material;
+      if (m) {
+        m = await api<Material>(`/materials/${m.id}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ source, options, text: draftText }),
+        });
+      } else {
+        m = await postJson<Material>('/materials', {
+          kind: 'text',
+          source,
+          text: draftText,
+          options,
+        });
+        setMaterial(m);
+      }
       const steps = (['grammar', 'words'] as const).filter((s) =>
         s === 'grammar' ? options.grammar : options.cards,
       );
@@ -198,7 +221,7 @@ export function AddMaterial() {
             key={m}
             type="button"
             aria-pressed={mode === m}
-            // The material is created for one kind, so switching is locked once photos are added.
+            // A material has one kind, so switching is locked once it exists.
             disabled={material !== null && m !== mode}
             onClick={() => {
               setMode(m);

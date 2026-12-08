@@ -9,6 +9,7 @@ import {
   addPage,
   createMaterial,
   defaultSource,
+  deleteDraft,
   getMaterial,
   listMaterials,
   MaterialError,
@@ -28,7 +29,7 @@ const CreateBody = z.object({
   options: Options,
 });
 
-const DraftBody = z.object({ source: z.string(), options: Options });
+const DraftBody = z.object({ source: z.string(), options: Options, text: z.string().optional() });
 
 export function materialsRoutes(
   ocr: OcrProvider,
@@ -70,6 +71,11 @@ export function materialsRoutes(
     const body = DraftBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: 'Invalid material' }, 422);
     return c.json(updateDraft(c.req.param('id'), body.data));
+  });
+
+  app.delete('/:id', (c) => {
+    deleteDraft(c.req.param('id'));
+    return c.body(null, 204);
   });
 
   app.post('/:id/pages', async (c) => {

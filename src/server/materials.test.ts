@@ -336,6 +336,60 @@ describe('materials API', () => {
     expect((await patch(id, { source: 'Other', options: ALL })).status).toBe(409);
   });
 
+  it('changes the text of a text draft, and refuses text for a photo draft', async () => {
+    const { json, post, app } = await setup();
+    const patch = async (id: string, body: unknown) =>
+      json(
+        await app.request(`/api/materials/${id}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      );
+    const text = await json(
+      await post('/api/materials', { kind: 'text', source: 'Blog', text: 'Avant.', options: ALL }),
+    );
+    const changed = await patch(text.body.id, { source: 'Blog', options: ALL, text: ' Après. ' });
+    expect(changed.body).toMatchObject({ text: 'Après.', status: 'draft' });
+    expect((await patch(text.body.id, { source: 'Blog', options: ALL, text: ' ' })).status).toBe(
+      422,
+    );
+
+    const photo = await json(
+      await post('/api/materials', { kind: 'photo', source: 'Scan', options: ALL }),
+    );
+    expect((await patch(photo.body.id, { source: 'Scan', options: ALL, text: 'x' })).status).toBe(
+      422,
+    );
+  });
+
+  it('deletes a draft with its pages and files, but not a processed material', async () => {
+    const { json, post, app, upload, db } = await setup();
+    const del = (id: string) => app.request(`/api/materials/${id}`, { method: 'DELETE' });
+    const m = await json(
+      await post('/api/materials', { kind: 'photo', source: 'Brouillon', options: ALL }),
+    );
+    const id = m.body.id;
+    await upload(id, 'a.jpg');
+    const dir = join(tempDir, 'data/media/materials', id);
+    expect(existsSync(join(dir, '1.jpg'))).toBe(true);
+
+    expect((await del(id)).status).toBe(204);
+    expect((await json(await app.request(`/api/materials/${id}`))).status).toBe(404);
+    expect(
+      db.getDb().prepare('SELECT count(*) AS n FROM material_pages WHERE material_id = ?').get(id),
+    ).toEqual({ n: 0 });
+    expect(existsSync(dir)).toBe(false);
+    expect((await del(id)).status).toBe(404);
+
+    const done = await json(
+      await post('/api/materials', { kind: 'text', source: 'Fait', text: 'Salut.', options: ALL }),
+    );
+    await post(`/api/materials/${done.body.id}/process`, {});
+    expect((await del(done.body.id)).status).toBe(409);
+    expect((await json(await app.request(`/api/materials/${done.body.id}`))).status).toBe(200);
+  });
+
   it('prefills the source from the latest material', async () => {
     const { json, post, app } = await setup();
     await post('/api/materials', {

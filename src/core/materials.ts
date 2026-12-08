@@ -200,30 +200,52 @@ export function createMaterial(input: CreateMaterialInput): Material {
   return getMaterial(id);
 }
 
-/** Until processing, the source and options can still change; the book unit follows the source. */
+/**
+ * Until processing, the source and options can still change, and so can a text draft's text;
+ * the book unit follows the source.
+ */
 export function updateDraft(
   id: string,
-  input: { source: string; options: MaterialOptions },
+  input: { source: string; options: MaterialOptions; text?: string },
 ): Material {
-  if (loadRow(id).status !== 'draft') throw new MaterialError('Material is already processed', 409);
+  const row = loadRow(id);
+  if (row.status !== 'draft') throw new MaterialError('Material is already processed', 409);
   const source = input.source.trim();
   if (!source) throw new MaterialError('Source is required', 422);
+  if (input.text !== undefined && row.kind !== 'text') {
+    throw new MaterialError('Only text materials have text', 422);
+  }
+  const text = input.text === undefined ? row.text : input.text.trim();
+  if (row.kind === 'text' && !text) throw new MaterialError('Text is required', 422);
   const { book, book_unit } = parseSource(source);
   getDb()
     .prepare(
-      `UPDATE materials SET source = ?, book = ?, book_unit = ?, want_cards = ?, want_test = ?, want_grammar = ?
+      `UPDATE materials SET source = ?, book = ?, book_unit = ?, text = ?, want_cards = ?, want_test = ?, want_grammar = ?
        WHERE id = ?`,
     )
     .run(
       source,
       book,
       book_unit,
+      text,
       +input.options.cards,
       +input.options.test,
       +input.options.grammar,
       id,
     );
   return getMaterial(id);
+}
+
+/**
+ * Only drafts: a processed material has cards, sources and findings that point back at it.
+ * Its pages go with it (ON DELETE CASCADE) and so do their files.
+ */
+export function deleteDraft(id: string): void {
+  if (loadRow(id).status !== 'draft') {
+    throw new MaterialError('Only a draft can be deleted', 409);
+  }
+  getDb().prepare('DELETE FROM materials WHERE id = ?').run(id);
+  rmSync(join(config.mediaDir, 'materials', id), { recursive: true, force: true });
 }
 
 function requireDraftPhotos(id: string): void {
