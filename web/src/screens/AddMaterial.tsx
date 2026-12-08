@@ -259,6 +259,7 @@ export function AddMaterial() {
           >
             {pages.length === 0 ? 'Добавить страницу' : 'Ещё страница'}
           </button>
+          {source.trim() === '' && <p className="muted">Сначала укажите источник ниже.</p>}
           <p className="muted">Снимок с камеры или файл: JPG, PDF.</p>
         </>
       )}

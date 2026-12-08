@@ -66,6 +66,20 @@ test('photo pages show their status, a failed page is retried alone, then the ma
   expect(calls[0]).toContain('"kind":"photo"');
 });
 
+test('without a source the page button says why it is disabled', async ({ page }) => {
+  await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: '' } }));
+
+  await page.goto('/materials/new');
+  await page.getByRole('button', { name: 'Фото' }).click();
+  const add = page.getByRole('button', { name: 'Добавить страницу' });
+  await expect(add).toBeDisabled();
+  await expect(page.getByText('Сначала укажите источник ниже.')).toBeVisible();
+
+  await page.getByLabel('Источник').fill('Édito A1 · Unité 4');
+  await expect(add).toBeEnabled();
+  await expect(page.getByText('Сначала укажите источник ниже.')).toBeHidden();
+});
+
 test('pasted text is submitted with the checked options only', async ({ page }) => {
   let created = '';
   await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: '' } }));
@@ -123,7 +137,10 @@ test('the materials list opens a material with its pending work', async ({ page 
   await expect(page.getByText('стр. 2 распознана')).toBeVisible();
   await expect(page.getByText('14 новых слов · 9 уже в базе, дублей нет')).toBeVisible();
   await expect(page.getByText('12 слов ждут ревью')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Карточки Anki' })).toHaveAttribute('href', '/words');
+  await expect(page.getByRole('link', { name: 'Карточки Anki' })).toHaveAttribute(
+    'href',
+    '/words/review',
+  );
   await expect(page.getByRole('link', { name: 'Тест на понимание' })).toHaveAttribute(
     'href',
     '/materials/m2/test',
