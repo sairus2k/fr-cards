@@ -1,6 +1,6 @@
 import { extname } from 'node:path';
 import { type AnkiMediaAttachment, anki } from '../adapters/anki/connect.ts';
-import { getCard, getMedia, getSources, listByStatus, migrate } from '../core/db.ts';
+import { getCard, getCardSources, getMedia, listByStatus, migrate } from '../core/db.ts';
 import type { CardRow, MediaRow } from '../core/schema.ts';
 import { resolveMediaPath } from '../lib/cache.ts';
 import { log } from '../lib/log.ts';
@@ -43,7 +43,7 @@ async function updateOne(card: CardRow): Promise<boolean> {
       TranslationHint: card.translation ?? '',
       PartOfSpeech: card.pos,
       Gender: card.gender ?? '',
-      Source: getSources(card.uid).join('; '),
+      Source: getCardSources(card.uid).join('; '),
       Notes: card.notes ?? '',
     },
     { audio, picture },

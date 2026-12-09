@@ -210,7 +210,8 @@ function sendToWordCards(
   const db = getDb();
   const lemma = phrase.toLowerCase();
   const uid = buildUid(lemma, 'phrase');
-  const existing = !!findCardByLemmaPos(lemma, 'phrase');
+  const card = findCardByLemmaPos(lemma, 'phrase');
+  const existing = !!card;
   if (!existing) {
     upsertCard({
       uid,
@@ -222,7 +223,7 @@ function sendToWordCards(
       status: 'pending',
     });
   }
-  addSource(uid, material.source);
+  addSource(uid, material.source, !card || card.book === material.book);
   const { next } = db
     .prepare(
       'SELECT COALESCE(MAX(position), 0) + 1 AS next FROM material_cards WHERE material_id = ?',

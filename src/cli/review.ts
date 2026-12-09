@@ -72,7 +72,7 @@ function acceptItem(
 function mergeItem(data: PendingFile, item: PendingItem) {
   const existing = findCardByLemmaPos(item.candidate.lemma, item.candidate.pos);
   if (existing && data.source) {
-    addSource(existing.uid, data.source);
+    addSource(existing.uid, data.source, existing.book === (data.book ?? null));
     console.log(`Source added to existing card ${existing.uid}.`);
   }
   item.decision = 'merge';

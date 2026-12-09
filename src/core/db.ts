@@ -120,10 +120,21 @@ export function setAnkiNoteId(uid: string, ankiNoteId: number): void {
     .run(ankiNoteId, Date.now(), uid);
 }
 
-export function addSource(uid: string, source: string): void {
+export function addSource(uid: string, source: string, onCard = true): void {
   getDb()
-    .prepare('INSERT OR IGNORE INTO sources (card_uid, source, added_at) VALUES (?, ?, ?)')
-    .run(uid, source, Date.now());
+    .prepare(
+      'INSERT OR IGNORE INTO sources (card_uid, source, added_at, on_card) VALUES (?, ?, ?, ?)',
+    )
+    .run(uid, source, Date.now(), +onCard);
+}
+
+/** Sources for the card's Source field: those merged in from another book are left out. */
+export function getCardSources(uid: string): string[] {
+  return (
+    getDb().prepare('SELECT source FROM sources WHERE card_uid = ? AND on_card = 1').all(uid) as {
+      source: string;
+    }[]
+  ).map((r) => r.source);
 }
 
 export function getSources(uid: string): string[] {

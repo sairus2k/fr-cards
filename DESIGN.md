@@ -136,6 +136,7 @@ CREATE TABLE sources (
   card_uid    TEXT NOT NULL,
   source      TEXT NOT NULL,              -- "Alter Ego A1, p.42"
   added_at    INTEGER NOT NULL,
+  on_card     INTEGER NOT NULL DEFAULT 1, -- 0: источник из другой книги, в поле Source не идёт
   PRIMARY KEY (card_uid, source),
   FOREIGN KEY (card_uid) REFERENCES cards(uid) ON DELETE CASCADE
 );
@@ -210,7 +211,7 @@ CREATE TABLE batch_candidates (
 - `accept` — записать в БД как `reviewed`
 - `reject` — пропустить
 - `edit` — отредактировать поля (sentence, translation), потом accept
-- `merge` — для дублей: добавить новый source к существующей карточке, не создавать новую
+- `merge` — для дублей: добавить новый source к существующей карточке, не создавать новую. Источник из другой книги сохраняется в БД, но не попадает в поле `Source` карточки: предложение на ней из первой книги
 
 После выхода из ревью — applied к БД.
 

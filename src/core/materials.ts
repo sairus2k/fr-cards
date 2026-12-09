@@ -442,14 +442,15 @@ export async function processMaterial(
         const uid = buildUid(norm.lemma, norm.pos);
         if (seen.has(uid)) continue;
         seen.add(uid);
-        const isExisting = !!findCardByLemmaPos(norm.lemma, norm.pos);
+        const card = findCardByLemmaPos(norm.lemma, norm.pos);
+        const isExisting = !!card;
         if (isExisting) {
           existing++;
         } else {
           upsertCard({ ...norm, uid, book: row.book, status: 'pending' });
           fresh++;
         }
-        addSource(uid, row.source);
+        addSource(uid, row.source, !card || card.book === row.book);
         link.run(id, uid, seen.size, +isExisting);
       }
       return { fresh, existing };

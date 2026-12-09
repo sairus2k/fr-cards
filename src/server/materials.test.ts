@@ -186,6 +186,8 @@ describe('materials API', () => {
       'Old book',
       'Édito A1 · Unité 2',
     ]);
+    // The card's sentence is from Old book, so the new book's source stays off the card.
+    expect(db.getCardSources(buildUid('chat', 'noun'))).toEqual(['Old book']);
     // The existing card keeps its status and deck.
     expect(db.getCard(buildUid('chat', 'noun'))).toMatchObject({
       status: 'pushed',

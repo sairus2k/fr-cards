@@ -245,6 +245,30 @@ describe('grammar review', () => {
     expect(hub.pending_grammar).toBe(0);
   });
 
+  it('keeps a phrase card from another book off the card source when it is met again', async () => {
+    const { material, review, post, json, db } = await setup();
+    const { buildUid } = await import('../core/card.ts');
+    const uid = buildUid('les onomatopées', 'phrase');
+    db.upsertCard({
+      uid,
+      lemma: 'les onomatopées',
+      lemma_display: 'Les onomatopées',
+      pos: 'phrase',
+      book: 'Old book',
+      status: 'pushed',
+    });
+    const m = await material('Édito A1 · Unité 5, p. 72');
+    const { items } = await review(m.id);
+    const sounds = items.find((i: { phrase: string }) => i.phrase === 'Les onomatopées').id;
+
+    const res = await post(`/api/grammar-review/${m.id}/apply`, {
+      items: [{ id: sounds, action: 'lexis' }],
+    });
+    expect((await json(res)).status).toBe(200);
+    expect(db.getSources(uid)).toEqual(['Édito A1 · Unité 5, p. 72']);
+    expect(db.getCardSources(uid)).toEqual([]);
+  });
+
   it('is atomic: a failing item leaves nothing applied', async () => {
     const { material, review, post, count } = await setup();
     const m = await material('Édito A1 · Unité 5, p. 71');

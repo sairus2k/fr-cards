@@ -76,6 +76,28 @@ describe('per-book decks', () => {
     });
   });
 
+  it('push and update leave a source merged from another book off the card', async () => {
+    const { db, anki, pushCommand, updateCommand } = await load();
+    db.upsertCard({
+      uid: 's1',
+      lemma: 'porte',
+      lemma_display: 'la porte',
+      pos: 'noun',
+      book: 'Albert',
+      status: 'reviewed',
+    });
+    db.addSource('s1', 'Albert, ch. 1');
+    db.addSource('s1', 'Rémi, ch. 2', false);
+
+    await pushCommand({ noSync: true });
+    const [notes] = vi.mocked(anki.addNotes).mock.calls[0]!;
+    expect(notes.find((n) => n.fields.UID === 's1')?.fields.Source).toBe('Albert, ch. 1');
+
+    db.setAnkiNoteId('s1', 777);
+    await updateCommand('s1');
+    expect(vi.mocked(anki.updateNoteFields).mock.calls[0]![1].Source).toBe('Albert, ch. 1');
+  });
+
   it('update moves the cards of a pushed note to its book deck', async () => {
     const { db, config, anki, updateCommand } = await load();
     db.upsertCard({

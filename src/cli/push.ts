@@ -1,8 +1,8 @@
 import { extname } from 'node:path';
 import { type AddNoteInput, type AnkiMediaAttachment, anki } from '../adapters/anki/connect.ts';
 import {
+  getCardSources,
   getMedia,
-  getSources,
   listByStatus,
   migrate,
   setAnkiNoteId,
@@ -76,7 +76,7 @@ export async function pushCommand(opts: PushOptions): Promise<void> {
     return;
   }
 
-  const notes = cards.map((c) => buildNote(c, getMedia(c.uid), getSources(c.uid)));
+  const notes = cards.map((c) => buildNote(c, getMedia(c.uid), getCardSources(c.uid)));
 
   if (opts.dryRun) {
     console.log(`Dry run: would push ${notes.length} notes.`);
