@@ -23,7 +23,7 @@ afterAll(() => {
 describe('db', () => {
   it('migrate is idempotent and supports CRUD', async () => {
     const { migrate, upsertCard, findCardByLemmaPos, addSource, getSources, counts } = await import(
-      './db.js'
+      './db.ts'
     );
     migrate();
     migrate();
@@ -46,7 +46,7 @@ describe('db', () => {
   });
 
   it('keeps the first book of a card when it is upserted again', async () => {
-    const { migrate, upsertCard, getCard } = await import('./db.js');
+    const { migrate, upsertCard, getCard } = await import('./db.ts');
     migrate();
     const base = {
       lemma: 'chien',
@@ -64,9 +64,9 @@ describe('db', () => {
   });
 
   it('stores media paths relative to the data directory and resolves them back', async () => {
-    const { migrate, upsertCard, recordMedia, getMedia } = await import('./db.js');
-    const { resolveMediaPath } = await import('../lib/cache.js');
-    const { config } = await import('../lib/config.js');
+    const { migrate, upsertCard, recordMedia, getMedia } = await import('./db.ts');
+    const { resolveMediaPath } = await import('../lib/cache.ts');
+    const { config } = await import('../lib/config.ts');
     migrate();
     upsertCard({
       uid: 'ccc333',
@@ -83,7 +83,7 @@ describe('db', () => {
   });
 
   it('migration 005 rewrites absolute paths from another machine', async () => {
-    const { migrate, upsertCard, getDb, getMedia } = await import('./db.js');
+    const { migrate, upsertCard, getDb, getMedia } = await import('./db.ts');
     migrate();
     upsertCard({
       uid: 'ddd444',
