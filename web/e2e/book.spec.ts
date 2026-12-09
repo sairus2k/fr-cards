@@ -172,3 +172,46 @@ test('the cursor goes back to an earlier unit, or ahead to any later one', async
   await expect(page.getByText('5 / 5')).toBeVisible();
   expect(moves).toEqual([2, 5]);
 });
+
+test('a textbook PDF goes up in parts and resumes after a dropped part', async ({ page }) => {
+  const PART = 16 * 1024 * 1024;
+  const size = PART + 1000;
+  let received = 0;
+  let dropped = false;
+  const offsets: number[] = [];
+  const textbook = () => ({
+    id: 't1',
+    name: 'Édito A1.pdf',
+    size,
+    received,
+    status: received === size ? 'ready' : 'uploading',
+    page_count: received === size ? 193 : null,
+    pages_without_text: received === size ? [1, 192] : [],
+  });
+  await page.route('**/api/textbooks', (r) => r.fulfill({ status: 201, json: textbook() }));
+  await page.route('**/api/textbooks/t1', (r) => r.fulfill({ json: textbook() }));
+  await page.route('**/api/textbooks/t1/parts?*', (r) => {
+    const offset = Number(new URL(r.request().url()).searchParams.get('offset'));
+    offsets.push(offset);
+    const length = r.request().postDataBuffer()?.byteLength ?? 0;
+    // The second part reaches the server, but the answer is lost on the way back.
+    received = offset + length;
+    if (offset > 0 && !dropped) {
+      dropped = true;
+      return r.abort('connectionreset');
+    }
+    return r.fulfill({ json: textbook() });
+  });
+  await page.route('**/api/textbooks/t1/finish', (r) => r.fulfill({ json: textbook() }));
+
+  await page.goto('/book/new');
+  await page.getByLabel('PDF учебника').setInputFiles({
+    name: 'Édito A1.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.alloc(size),
+  });
+  await expect(page.getByText('Édito A1.pdf: сохранено 193 страницы.')).toBeVisible();
+  await expect(page.getByText('Без текстового слоя: стр. 1, 192.')).toBeVisible();
+  // After the lost answer the client asked where to resume and sent nothing twice.
+  expect(offsets).toEqual([0, PART]);
+});

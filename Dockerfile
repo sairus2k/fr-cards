@@ -13,6 +13,10 @@ RUN pnpm build && pnpm prune --prod
 FROM node:24-bookworm-slim
 LABEL org.opencontainers.image.source=https://github.com/sairus2k/fr-cards
 ENV NODE_ENV=production
+# pdfinfo and pdftotext read uploaded textbook PDFs.
+RUN apt-get update \
+  && apt-get install --yes --no-install-recommends poppler-utils \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules

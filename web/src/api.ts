@@ -48,15 +48,16 @@ export function postJson<T>(path: string, body: unknown = {}): Promise<T> {
   });
 }
 
-/** Posts a form through XMLHttpRequest, since fetch cannot report how much of the body is sent. */
+/** Sends a body through XMLHttpRequest, since fetch cannot report how much of the body is sent. */
 export function upload<T>(
   path: string,
-  form: FormData,
+  body: FormData | Blob,
   onSent: (fraction: number) => void,
+  method: 'POST' | 'PUT' = 'POST',
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/api${path}`);
+    xhr.open(method, `/api${path}`);
     xhr.responseType = 'json';
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onSent(e.loaded / e.total);
@@ -67,8 +68,54 @@ export function upload<T>(
       else reject(new Error(xhr.response?.error ?? `Ошибка ${xhr.status}`));
     };
     xhr.onerror = () => reject(new Error('Нет связи с сервером'));
-    xhr.send(form);
+    xhr.send(body);
   });
+}
+
+/** A textbook PDF kept on the server with the text of its pages. */
+export interface Textbook {
+  id: string;
+  name: string;
+  size: number;
+  received: number;
+  status: 'uploading' | 'ready';
+  page_count: number | null;
+  pages_without_text: number[];
+}
+
+// The server's PART_BYTES: Cloudflare refuses request bodies over 100 MB.
+const TEXTBOOK_PART_BYTES = 16 * 1024 * 1024;
+const PART_ATTEMPTS = 3;
+
+/**
+ * Uploads a textbook PDF part by part. After a failed part the server is asked how much it
+ * holds, so a dropped connection resumes from there instead of starting over.
+ */
+export async function uploadTextbook(
+  file: File,
+  onSent: (fraction: number) => void,
+): Promise<Textbook> {
+  const { id } = await postJson<Textbook>('/textbooks', { name: file.name, size: file.size });
+  let received = 0;
+  let failures = 0;
+  while (received < file.size) {
+    const part = file.slice(received, received + TEXTBOOK_PART_BYTES);
+    const from = received;
+    try {
+      const sent = await upload<Textbook>(
+        `/textbooks/${id}/parts?offset=${from}`,
+        part,
+        (f) => onSent((from + f * part.size) / file.size),
+        'PUT',
+      );
+      received = sent.received;
+      failures = 0;
+    } catch (err) {
+      if (++failures >= PART_ATTEMPTS) throw err;
+      received = (await api<Textbook>(`/textbooks/${id}`)).received;
+    }
+  }
+  return postJson<Textbook>(`/textbooks/${id}/finish`);
 }
 
 export type ProcessStage = 'grammar' | 'words';

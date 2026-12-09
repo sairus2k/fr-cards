@@ -18,6 +18,8 @@ jobs:
           node-version: 24
       - run: npm install --global pnpm@12.25.1
       - run: pnpm install --frozen-lockfile
+      # The textbook tests run the real pdfinfo and pdftotext.
+      - run: sudo apt-get update && sudo apt-get install --yes poppler-utils
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -44,6 +46,7 @@ jobs:
           docker run -d --rm -p 8080:3000 "$IMAGE:$GITHUB_SHA"
           for _ in $(seq 20); do curl -fs http://localhost:8080/api/health > /dev/null && break; sleep 0.5; done
           curl -fsS http://localhost:8080/api/health
+          docker run --rm --entrypoint sh "$IMAGE:$GITHUB_SHA" -c 'command -v pdfinfo pdftotext'
           curl -fsS http://localhost:8080/topics | grep -q '<div id="root">'
           curl -fsI http://localhost:8080/manifest.webmanifest | grep -i '^content-type: application/manifest+json'
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin

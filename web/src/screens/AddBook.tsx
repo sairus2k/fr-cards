@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { api, type Book, postJson } from '../api.ts';
+import { api, type Book, postJson, type Textbook, uploadTextbook } from '../api.ts';
+import { plural } from '../plural.ts';
 
 export function AddBook() {
   const [title, setTitle] = useState('');
@@ -11,6 +12,23 @@ export function AddBook() {
   const [book, setBook] = useState<Book | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
+  const pdfInput = useRef<HTMLInputElement>(null);
+  // Share of the PDF sent while it uploads; null when no upload runs.
+  const [pdfSent, setPdfSent] = useState<number | null>(null);
+  const [textbook, setTextbook] = useState<Textbook | null>(null);
+
+  async function sendPdf(file: File) {
+    setError(null);
+    setTextbook(null);
+    setPdfSent(0);
+    try {
+      setTextbook(await uploadTextbook(file, setPdfSent));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setPdfSent(null);
+    }
+  }
 
   // The button stays enabled so a missing field is named instead of the press doing nothing.
   async function submit() {
@@ -69,6 +87,39 @@ export function AddBook() {
   return (
     <>
       <h1>Оглавление учебника</h1>
+      <input
+        ref={pdfInput}
+        type="file"
+        accept="application/pdf"
+        hidden
+        aria-label="PDF учебника"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void sendPdf(file);
+        }}
+      />
+      <button
+        type="button"
+        disabled={busy || pdfSent !== null}
+        onClick={() => pdfInput.current?.click()}
+      >
+        PDF всего учебника
+      </button>
+      {pdfSent !== null && (
+        <div role="status" className="progress">
+          {pdfSent < 1 ? `Загрузка PDF ${Math.round(pdfSent * 100)} %` : 'Читаю текст страниц…'}
+          <progress value={pdfSent < 1 ? pdfSent : undefined} />
+        </div>
+      )}
+      {textbook && (
+        <p role="status">
+          {textbook.name}: сохранено {textbook.page_count}{' '}
+          {plural(textbook.page_count ?? 0, 'страница', 'страницы', 'страниц')}.
+          {textbook.pages_without_text.length > 0 &&
+            ` Без текстового слоя: стр. ${textbook.pages_without_text.join(', ')}.`}
+        </p>
+      )}
       <label className="field">
         Название
         <input
