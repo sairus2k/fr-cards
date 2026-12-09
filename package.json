@@ -55,6 +55,7 @@
   "engines": {
     "node": "^22.13.0 || >=23.5.0"
   },
+  "packageManager": "pnpm@12.25.1",
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
