@@ -37,6 +37,12 @@ describe('Candidate', () => {
     expect(Candidate.parse({ ...valid, confidence: 1 }).confidence).toBe(1);
   });
 
+  it('accepts a padded lemma and lemma_display and trims them', () => {
+    expect(Candidate.parse({ ...valid, lemma: '  chat ', lemma_display: ' le chat  ' })).toEqual(
+      valid,
+    );
+  });
+
   it('drops unknown keys, such as the extra fields an OCR model may add', () => {
     expect(Candidate.parse({ ...valid, frequency: 'high' })).toEqual(valid);
   });
@@ -45,6 +51,8 @@ describe('Candidate', () => {
     ['missing lemma', { lemma_display: 'le chat', pos: 'noun' }, ['lemma']],
     ['empty lemma', { ...valid, lemma: '' }, ['lemma']],
     ['empty lemma_display', { ...valid, lemma_display: '' }, ['lemma_display']],
+    ['whitespace-only lemma', { ...valid, lemma: '   ' }, ['lemma']],
+    ['whitespace-only lemma_display', { ...valid, lemma_display: ' \t' }, ['lemma_display']],
     ['unknown part of speech', { ...valid, pos: 'pronoun' }, ['pos']],
     ['unknown gender', { ...valid, gender: 'n' }, ['gender']],
     ['confidence below 0', { ...valid, confidence: -0.1 }, ['confidence']],

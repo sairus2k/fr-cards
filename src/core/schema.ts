@@ -11,8 +11,8 @@ export type CardStatus = z.infer<typeof CardStatus>;
 
 /** Candidate as produced by the OCR + extraction step. */
 export const Candidate = z.object({
-  lemma: z.string().min(1),
-  lemma_display: z.string().min(1),
+  lemma: z.string().trim().min(1),
+  lemma_display: z.string().trim().min(1),
   pos: PartOfSpeech,
   gender: Gender.optional().nullable(),
   sentence: z.string().nullable().optional(),
