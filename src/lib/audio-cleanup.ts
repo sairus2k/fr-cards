@@ -8,7 +8,7 @@ const FILTER_CHAIN =
   'areverse,' +
   'loudnorm=I=-16:TP=-1.5:LRA=11';
 
-export async function cleanForvoAudio(input: Buffer): Promise<Buffer> {
+export async function cleanForvoAudio(input: Buffer): Promise<Uint8Array> {
   const result = await execa(
     'ffmpeg',
     [
@@ -31,5 +31,5 @@ export async function cleanForvoAudio(input: Buffer): Promise<Buffer> {
     ],
     { input, encoding: 'buffer' },
   );
-  return result.stdout as Buffer;
+  return result.stdout;
 }

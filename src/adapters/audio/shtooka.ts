@@ -53,7 +53,7 @@ function loadIndex(): ShtookaIndex {
   return indexCache;
 }
 
-async function transcodeFlacToMp3(flacPath: string): Promise<Buffer> {
+async function transcodeFlacToMp3(flacPath: string): Promise<Uint8Array> {
   const result = await execa(
     'ffmpeg',
     [
@@ -74,7 +74,7 @@ async function transcodeFlacToMp3(flacPath: string): Promise<Buffer> {
     ],
     { encoding: 'buffer' },
   );
-  return result.stdout as Buffer;
+  return result.stdout;
 }
 
 export const shtookaWordAudio: WordAudioProvider = {
