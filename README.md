@@ -19,6 +19,8 @@ pnpm dev push          # uploads to Anki and triggers AnkiWeb sync
 # OCR flow (needs OPENROUTER_API_KEY, or the `claude` CLI in PATH):
 # --book puts the new cards into the "Français::Vocabulaire::Alter Ego A1" subdeck
 pnpm dev ingest scans/page-42.jpg --book "Alter Ego A1" --source "Alter Ego A1, p.42"
+# a .txt file (e.g. text copied from a PDF chapter) is read as text instead of an image
+pnpm dev ingest scans/chapter-1.txt --book "Rémi" --source "Rémi, ch. 1"
 pnpm dev review        # picks up the most recent batch
 pnpm dev enrich
 pnpm dev push

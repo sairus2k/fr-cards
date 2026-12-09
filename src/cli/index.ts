@@ -49,12 +49,21 @@ program
   });
 
 program
-  .command('ingest <image>')
-  .description('OCR + extract candidates from a scan into pending review file.')
+  .command('ingest <file>')
+  .description(
+    'Extract candidates from a page image (.jpg, .png…) or a plain-text .txt file into a pending review file.',
+  )
   .option('--source <source>', 'human-readable origin (e.g. "Alter Ego A1, p.42")')
   .option('--book <book>', `book title; new cards go to the "<ANKI_DECK>::<book>" subdeck`)
-  .action(async (image, opts) => {
-    await ingestCommand(image, opts);
+  .addHelpText(
+    'after',
+    `
+Examples:
+  fr-cards ingest scans/page-42.jpg --book "Alter Ego A1" --source "Alter Ego A1, p.42"
+  fr-cards ingest scans/chapter-1.txt --book "Rémi" --source "Rémi, ch. 1"`,
+  )
+  .action(async (file, opts) => {
+    await ingestCommand(file, opts);
   });
 
 program

@@ -1,5 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { extname, resolve } from 'node:path';
 import { ulid } from 'ulid';
 import { llmProviders } from '../adapters/llm/index.ts';
 import { buildUid, normalizeCandidate } from '../core/card.ts';
@@ -11,16 +11,22 @@ export interface IngestOptions {
   book?: string;
 }
 
-export async function ingestCommand(imagePath: string, opts: IngestOptions): Promise<void> {
+export async function ingestCommand(filePath: string, opts: IngestOptions): Promise<void> {
   migrate();
   mkdirSync(config.pendingDir, { recursive: true });
 
-  const absImage = resolve(imagePath);
+  const absFile = resolve(filePath);
   const batchId = ulid();
-  createBatch(batchId, absImage);
+  createBatch(batchId, absFile);
 
-  console.log(`Batch ${batchId}: extracting candidates from ${absImage}...`);
-  const raw = await llmProviders().ocr.extract(absImage, { source: opts.source });
+  console.log(`Batch ${batchId}: extracting candidates from ${absFile}...`);
+  const { ocr } = llmProviders();
+  // A .txt file goes to the text prompt: the image prompt would misdescribe it, and
+  // OpenRouter cannot attach it as an image at all.
+  const raw =
+    extname(absFile).toLowerCase() === '.txt'
+      ? await ocr.extractFromText(readFileSync(absFile, 'utf8'))
+      : await ocr.extract(absFile, { source: opts.source });
   console.log(`  ${raw.length} raw candidates`);
 
   const items = raw.map((c) => {
@@ -40,7 +46,8 @@ export async function ingestCommand(imagePath: string, opts: IngestOptions): Pro
     batch_id: batchId,
     source: opts.source ?? null,
     book: opts.book ?? null,
-    image: absImage,
+    // Still named `image` so that pending files written before text input keep loading.
+    image: absFile,
     items,
   };
 
