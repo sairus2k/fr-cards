@@ -114,5 +114,37 @@ describe('per-book decks', () => {
 
     expect(anki.findCards).toHaveBeenCalledWith('nid:555');
     expect(anki.changeDeck).toHaveBeenCalledWith([11, 12], `${config.ankiDeck}::Rémi`);
+    expect(anki.sync).toHaveBeenCalledTimes(1);
+  });
+
+  it('update <uid> still succeeds when the sync after it fails', async () => {
+    const { db, anki, updateCommand } = await load();
+    db.upsertCard({
+      uid: 'u2',
+      lemma: 'renard',
+      lemma_display: 'le renard',
+      pos: 'noun',
+      status: 'pushed',
+    });
+    db.setAnkiNoteId('u2', 556);
+    vi.mocked(anki.sync).mockRejectedValueOnce(new Error('AnkiWeb unreachable'));
+
+    await expect(updateCommand('u2')).resolves.toBeUndefined();
+    expect(anki.updateNoteFields).toHaveBeenCalledTimes(1);
+    expect(anki.sync).toHaveBeenCalledTimes(1);
+  });
+
+  it('update <uid> does not sync when the card has no note to update', async () => {
+    const { db, anki, updateCommand } = await load();
+    db.upsertCard({
+      uid: 'u3',
+      lemma: 'ours',
+      lemma_display: "l'ours",
+      pos: 'noun',
+      status: 'reviewed',
+    });
+
+    await updateCommand('u3');
+    expect(anki.sync).not.toHaveBeenCalled();
   });
 });

@@ -53,6 +53,17 @@ async function updateOne(card: CardRow): Promise<boolean> {
   return true;
 }
 
+// A local change that is not synced loses to a review made on another device in the
+// meantime: Anki sync keeps the newer card, which moves it back to its old deck.
+async function syncAnki(): Promise<void> {
+  try {
+    await anki.sync();
+    console.log('Triggered AnkiWeb sync.');
+  } catch (err) {
+    log.warn({ err: (err as Error).message }, 'sync failed');
+  }
+}
+
 export async function updateCommand(uid?: string): Promise<void> {
   migrate();
 
@@ -64,6 +75,7 @@ export async function updateCommand(uid?: string): Promise<void> {
     }
     if (await updateOne(card)) {
       console.log(`Updated note ${card.anki_note_id} (${card.lemma}).`);
+      await syncAnki();
     }
     return;
   }
@@ -82,11 +94,5 @@ export async function updateCommand(uid?: string): Promise<void> {
     }
   }
   console.log(`Updated ${n}/${pushed.length} pushed cards.`);
-
-  try {
-    await anki.sync();
-    console.log('Triggered AnkiWeb sync.');
-  } catch (err) {
-    log.warn({ err: (err as Error).message }, 'sync failed');
-  }
+  await syncAnki();
 }
