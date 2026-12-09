@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { confirm, editor, input, select } from '@inquirer/prompts';
+import { confirm, editor, select } from '@inquirer/prompts';
 import { buildUid, normalizeCandidate } from '../core/card.ts';
 import {
   addSource,

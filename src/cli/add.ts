@@ -55,7 +55,7 @@ export async function addCommand(opts: AddOptions): Promise<void> {
     }
   }
 
-  const blank = (s: string | undefined) => (s && s.trim() ? s : undefined);
+  const blank = (s: string | undefined) => (s?.trim() ? s : undefined);
   const ask = async (msg: string, override: string | undefined) =>
     blank(override ?? (interactive ? await input({ message: msg, default: '' }) : ''));
   const display = await ask('Display form', opts.display);
