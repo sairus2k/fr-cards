@@ -165,7 +165,13 @@ test('after the first page the source and options stay editable and are saved be
 });
 
 test('page uploads say which file of how many is being sent', async ({ page }) => {
-  let release = () => {};
+  const held: (() => void)[] = [];
+  // The status line appears as soon as the upload starts, which can be before the route
+  // catches the request: wait for it, or the release lands on nothing.
+  const release = async () => {
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    held.shift()!();
+  };
   let n = 0;
   await page.route('**/api/materials/defaults', (r) => r.fulfill({ json: { source: 'Blog' } }));
   await page.route('**/api/materials', (r) => r.fulfill({ status: 201, json: material }));
@@ -181,10 +187,10 @@ test('page uploads say which file of how many is being sent', async ({ page }) =
           file: 'image',
           pages: 1,
         };
-        release = () => {
+        held.push(() => {
           void r.fulfill({ status: 201, json: page });
           done();
-        };
+        });
       }),
   );
 
@@ -197,9 +203,9 @@ test('page uploads say which file of how many is being sent', async ({ page }) =
   // A routed request never reports its body as sent, so the switch to «распознаю текст…»
   // is checked against a real server instead.
   await expect(status).toHaveText(/^Файл 1 из 2 · загрузка \d+ %$/);
-  release();
+  await release();
   await expect(status).toHaveText(/^Файл 2 из 2 · /);
-  release();
+  await release();
   await expect(page.getByText('Файл 2 · фото · распознан')).toBeVisible();
   await expect(status).toBeHidden();
 });
